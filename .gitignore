@@ -30,3 +30,7 @@ test-results/
 playwright-report/
 .playwright/
 
+
+# Assignment 2 generated SQLite database (local only, rebuilt by database/init.php)
+assignment-2/database/*.sqlite
+assignment-2/database/*.sqlite-journal
