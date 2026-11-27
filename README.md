@@ -26,7 +26,7 @@ It addresses the real-world friction students and lab engineers face:
 Per course guidelines (*"GitHub must retain the three assignment stages through folders, branches or tagged commits"*), this repository is structured into isolated assignment milestones:
 
 * **[assignment-1/](./assignment-1/):** Client-side interactive web application (Semantic HTML5, Handcrafted Pure CSS3, Vanilla ES6+ JavaScript). Runs 100% self-contained in the browser with zero backend dependencies.
-* **`assignment-2/` (Upcoming):** PHP 8.5 + SQLite/MySQL PDO backend + asynchronous Fetch API + CSRF protection.
+* **[assignment-2/](./assignment-2/):** PHP 8.5 + PDO SQLite backend, JSON endpoints called with Fetch + async/await, server-side validation, session ownership and CSRF protection. Run with `php -S localhost:8000` inside `assignment-2/` — see [`assignment-2/README.md`](./assignment-2/README.md).
 * **`assignment-3/` (Upcoming):** Full-stack MERN application (React, Express REST API, MongoDB Mongoose, Role-Based JWT Auth).
 
 ---
