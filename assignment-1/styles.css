@@ -1906,3 +1906,45 @@ textarea.form-control {
   background-color: var(--white);
   color: var(--slate-900);
 }
+
+/* ==========================================================================
+   CATALOGUE CARD ALIGNMENT
+   Keeps card content on a shared baseline across each grid row: lab names
+   and titles reserve two lines, badges and buttons never squeeze, and the
+   footer room hint reserves two lines.
+   ========================================================================== */
+.eq-card-header { align-items: flex-start; }
+
+.eq-card-facility { min-width: 0; gap: 0.15rem; }
+
+.eq-facility-room {
+  line-height: 1.35;
+  min-height: calc(2 * 1.35em);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.status-badge { flex-shrink: 0; white-space: nowrap; }
+
+.eq-item-title {
+  min-height: calc(2 * 1.35em);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.eq-meta-pills { margin-bottom: 0; }
+
+.eq-availability-info { min-width: 0; gap: 0.1rem; }
+
+.eq-quota-hint {
+  line-height: 1.35;
+  min-height: calc(2 * 1.35em);
+}
+
+.eq-card-footer .btn { flex-shrink: 0; white-space: nowrap; }
