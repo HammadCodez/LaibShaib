@@ -1827,3 +1827,82 @@ textarea.form-control {
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   SOLID COLOUR THEME
+   Replaces pale tinted fills (-50 / -100 backgrounds, low-alpha borders) with
+   solid fills of the same hues and white text. The 700 shade is used wherever
+   white text on the 600 shade would fall below WCAG AA (4.5:1).
+   ========================================================================== */
+
+/* Status badges */
+.status-available  { background-color: var(--green-700); color: var(--white); }
+.status-reserved   { background-color: var(--blue-600);  color: var(--white); }
+.status-maintenance{ background-color: var(--amber-700); color: var(--white); }
+.status-danger     { background-color: var(--red-600);   color: var(--white); }
+.status-available::before,
+.status-reserved::before,
+.status-maintenance::before,
+.status-danger::before { background-color: var(--white); }
+
+/* KPI icon tiles */
+.kpi-badge-navy  { background-color: var(--brand-primary); color: var(--white); }
+.kpi-badge-green { background-color: var(--green-700);     color: var(--white); }
+.kpi-badge-blue  { background-color: var(--blue-600);      color: var(--white); }
+.kpi-badge-teal  { background-color: var(--tech-teal-700); color: var(--white); }
+
+/* Pills and small badges */
+.meta-pill-clearance {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--white);
+}
+.badge-scope-pill,
+.footer-build-badge {
+  background-color: var(--tech-teal-700);
+  color: var(--white);
+}
+.quota-pass { background-color: var(--green-700); color: var(--white); }
+.quota-fail { background-color: var(--red-600);   color: var(--white); }
+
+/* Campus announcement strip */
+.campus-alert-strip {
+  background-color: var(--amber-700);
+  border-bottom-color: var(--amber-700);
+  color: var(--white);
+}
+.campus-alert-strip strong { color: var(--white); }
+.alert-badge { background-color: var(--white); color: var(--amber-700); }
+.btn-dismiss-alert { color: var(--white); }
+.btn-dismiss-alert:hover { background-color: var(--amber-600); }
+
+/* Header user pill */
+.user-context-pill {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+.user-context-pill .user-full-name { color: var(--white); }
+.user-context-pill .user-sub-id { color: var(--slate-300); }
+.user-context-pill .user-avatar-circle { background-color: var(--tech-teal-700); }
+
+/* Modal info strip and booking feedback */
+.modal-info-strip {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--white);
+}
+.alert-success {
+  background-color: var(--green-700);
+  border-color: var(--green-700);
+  color: var(--white);
+}
+.alert-conflict {
+  background-color: var(--red-600);
+  border-color: var(--red-600);
+  color: var(--white);
+}
+.alert-success .btn-outline,
+.alert-conflict .btn-outline {
+  background-color: var(--white);
+  color: var(--slate-900);
+}
