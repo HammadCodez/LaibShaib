@@ -366,3 +366,55 @@ describe('Super Admin: labs, instructors and the analytics summary', () => {
     assert.deepEqual(lab.body.data.labUtilization.map((l) => l.code), ['LAB-01']);
   });
 });
+
+describe('Equipment photos (optional, NEW)', () => {
+  before(reseed);
+  const PNG_1PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  test('instructor uploads a photo for own equipment; catalogue exposes a versioned URL; image is served (200)', async () => {
+    const t = await tokenFor('instructorLab1');
+    const basys = await equipmentByTag(TAG.basys, t);
+    assert.equal(basys.imageUrl, null);
+    const put = await api().put(`/api/equipment/${basys._id}/image`).set(auth(t)).send({ image: PNG_1PX });
+    assert.equal(put.status, 200);
+    assert.match(put.body.data.imageUrl, /\/image\?v=\d+$/);
+    assert.equal(put.body.data.image, undefined, 'raw bytes never leak into JSON');
+
+    const student = await tokenFor('student');
+    const listed = await equipmentByTag(TAG.basys, student);
+    assert.equal(listed.imageUrl, put.body.data.imageUrl);
+    const img = await api().get(listed.imageUrl).set(auth(student));
+    assert.equal(img.status, 200);
+    assert.equal(img.headers['content-type'], 'image/png');
+    assert.match(img.headers['cache-control'], /immutable/);
+
+    const del = await api().delete(`/api/equipment/${basys._id}/image`).set(auth(t));
+    assert.equal(del.status, 204);
+    assert.equal((await api().get(listed.imageUrl).set(auth(student))).status, 404);
+  });
+
+  test('unauthorized: a student (403) or another lab’s instructor (403 OUT_OF_SCOPE) cannot set a photo', async () => {
+    const lab1 = await tokenFor('instructorLab1');
+    const rigol = await equipmentByTag(TAG.rigol, lab1); // LAB-02 asset
+    const other = await api().put(`/api/equipment/${rigol._id}/image`).set(auth(lab1)).send({ image: PNG_1PX });
+    assert.equal(other.status, 403);
+    assert.equal(other.body.error.code, 'OUT_OF_SCOPE');
+    const student = await tokenFor('student');
+    const s = await api().put(`/api/equipment/${rigol._id}/image`).set(auth(student)).send({ image: PNG_1PX });
+    assert.equal(s.status, 403);
+    assert.equal((await api().get(`/api/equipment/${rigol._id}/image`)).status, 401);
+  });
+
+  test('invalid photos are rejected: SVG, spoofed type, oversize (422)', async () => {
+    const t = await tokenFor('instructorLab1');
+    const basys = await equipmentByTag(TAG.basys, t);
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"/>').toString('base64')}`;
+    const spoof = `data:image/png;base64,${Buffer.from('<html>not a png at all</html>').toString('base64')}`;
+    const big = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(1_100_000)]).toString('base64')}`;
+    for (const image of [svg, spoof, big, 42]) {
+      const res = await api().put(`/api/equipment/${basys._id}/image`).set(auth(t)).send({ image });
+      assert.equal(res.status, 422, String(image).slice(0, 30));
+      assert.ok(res.body.error.fields.image);
+    }
+  });
+});

@@ -7,6 +7,9 @@
  *   PUT    /:id                 instructor   edit, own lab only                               200 | 403
  *   PATCH  /:id/maintenance     instructor   {"maintenance": true|false}                      200 | 403
  *   DELETE /:id                 instructor   retire (no active bookings)                      204 | 403 | 409
+ *   GET    /:id/image                        the product photo (versioned URL, cached)        200 | 404
+ *   PUT    /:id/image           instructor   {"image": "data:image/webp;base64,..."} ≤ 1 MB  200 | 403 | 422
+ *   DELETE /:id/image           instructor   remove the photo                                 204 | 403
  */
 import { Router } from 'express';
 import { Equipment, Lab, Reservation, WaitlistEntry } from '../models/index.js';
@@ -16,6 +19,10 @@ import { objectId, str } from '../utils/input.js';
 import { isRealDate, maskCms, nowInLabZone } from '../utils/time.js';
 import { ApiError } from '../utils/ApiError.js';
 import { inTransaction, promoteWaitlist } from '../services/scheduling.js';
+import { decodeImage, imageUrlFor } from '../utils/image.js';
+
+/** Lean query results skip toJSON, so add the photo URL here. */
+const present = (item) => item && ({ ...item, imageUrl: imageUrlFor(item), imageVersion: undefined });
 
 const router = Router();
 router.use(authenticate);
@@ -96,14 +103,14 @@ router.get('/', async (req, res) => {
   const sort = SORTS[str(req.query.sort, { max: 20 })] ?? { tag: 1 };
 
   const [items, kpis] = await Promise.all([
-    Equipment.find(filter).populate('lab', LAB_FIELDS).sort(sort).lean(),
+    Equipment.find(filter).populate('lab', LAB_FIELDS).sort(sort).lean().then((rows) => rows.map(present)),
     fleetKpis(req.query.scope === 'mine' ? { lab: req.user.lab._id } : {}),
   ]);
   res.json({ ok: true, data: { items, total: items.length, kpis } });
 });
 
 router.get('/:id', async (req, res) => {
-  const item = await Equipment.findById(objectId(req.params.id, 'Equipment')).populate('lab', LAB_FIELDS).lean();
+  const item = present(await Equipment.findById(objectId(req.params.id, 'Equipment')).populate('lab', LAB_FIELDS).lean());
   if (!item) throw ApiError.notFound('Equipment');
   res.json({ ok: true, data: item });
 });
@@ -190,7 +197,7 @@ router.patch('/:id/maintenance', requireRole('instructor'), async (req, res) => 
     for (const d of dates.sort()) out.push(...await promoteWaitlist(doc._id, d, session));
     return out;
   });
-  const fresh = await Equipment.findById(item._id).populate('lab', LAB_FIELDS).lean();
+  const fresh = present(await Equipment.findById(item._id).populate('lab', LAB_FIELDS).lean());
   res.json({ ok: true, data: fresh, meta: { promotedFromWaitlist: promoted.length } });
 });
 
@@ -203,6 +210,37 @@ router.delete('/:id', requireRole('instructor'), async (req, res) => {
     await WaitlistEntry.updateMany({ equipment: item._id, status: 'WAITING' }, { status: 'EXPIRED', resolvedAt: new Date() }, { session });
     await Equipment.deleteOne({ _id: item._id }, { session });
   });
+  res.status(204).end();
+});
+
+/* ---------- Product photo (optional) ---------- */
+router.get('/:id/image', async (req, res) => {
+  const item = await Equipment.findById(objectId(req.params.id, 'Equipment')).select('+image imageVersion').lean();
+  if (!item?.image?.data) throw ApiError.notFound('Photo');
+  const bytes = item.image.data.buffer ? Buffer.from(item.image.data.buffer) : Buffer.from(item.image.data);
+  res.set({
+    'Content-Type': item.image.contentType,
+    'Content-Length': bytes.length,
+    'Cache-Control': 'private, max-age=31536000, immutable', // the URL carries ?v=<version>
+    'Content-Disposition': 'inline',
+  });
+  res.send(bytes);
+});
+
+router.put('/:id/image', requireRole('instructor'), async (req, res) => {
+  const item = await requireOwnedEquipment(req.user, req.params.id);
+  const { data, contentType } = decodeImage(req.body?.image);
+  item.image = { data, contentType };
+  item.imageVersion = Date.now();
+  await item.save();
+  res.json({ ok: true, data: item });
+});
+
+router.delete('/:id/image', requireRole('instructor'), async (req, res) => {
+  const item = await requireOwnedEquipment(req.user, req.params.id);
+  item.image = undefined;
+  item.imageVersion = null;
+  await item.save();
   res.status(204).end();
 });
 

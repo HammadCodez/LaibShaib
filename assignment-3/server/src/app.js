@@ -28,7 +28,10 @@ export function createApp() {
 
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigin.split(',').map((o) => o.trim()), credentials: true }));
-  app.use(express.json({ limit: '20kb' }));
+  // Small JSON bodies everywhere, except the photo upload route (resized image, ≤ 1 MB decoded).
+  const smallJson = express.json({ limit: '20kb' });
+  const photoJson = express.json({ limit: '1600kb' });
+  app.use((req, res, next) => (req.method === 'PUT' && /^\/api\/equipment\/[^/]+\/image$/.test(req.path) ? photoJson : smallJson)(req, res, next));
   app.use(cookieParser());
   if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev'));
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });

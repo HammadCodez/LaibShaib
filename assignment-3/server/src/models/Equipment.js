@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 import { CATEGORIES, CLEARANCES, EQUIPMENT_STATUSES, TAG_RE } from './constants.js';
+import { imageUrlFor } from '../utils/image.js';
+
+/** Optional product photo, stored in MongoDB (works on hosts without a persistent disk). Never sent in lists. */
+const imageSchema = new mongoose.Schema({ data: Buffer, contentType: String }, { _id: false });
 
 const equipmentSchema = new mongoose.Schema(
   {
@@ -24,6 +28,9 @@ const equipmentSchema = new mongoose.Schema(
     specs: { type: String, required: [true, 'Specifications are required.'], trim: true, minlength: [10, 'At least 10 characters.'], maxlength: [500, 'At most 500 characters.'] },
     /** Bumped inside every booking transaction so concurrent bookings collide on this document (D-011). */
     bookingSeq: { type: Number, default: 0 },
+    image: { type: imageSchema, select: false },
+    /** Timestamp of the current photo, or null. Drives the cache-busting image URL. */
+    imageVersion: { type: Number, default: null },
   },
   { timestamps: true },
 );
@@ -31,7 +38,7 @@ const equipmentSchema = new mongoose.Schema(
 equipmentSchema.index({ status: 1, clearance: 1 });
 
 equipmentSchema.set('toJSON', {
-  transform(_doc, ret) { delete ret.__v; delete ret.bookingSeq; return ret; },
+  transform(_doc, ret) { delete ret.__v; delete ret.bookingSeq; delete ret.image; ret.imageUrl = imageUrlFor(ret); return ret; },
 });
 
 export const Equipment = mongoose.model('Equipment', equipmentSchema);
