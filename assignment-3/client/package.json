@@ -1,0 +1,24 @@
+{
+  "name": "labshaib-web",
+  "version": "3.0.0",
+  "description": "LabShaib Assignment 3 — React client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "author": "Muhammad Hammad Butt (CMS 501399) — SE15B — NUST SEECS",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "lucide-react": "^1.86.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  }
+}
