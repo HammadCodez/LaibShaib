@@ -78,6 +78,9 @@ The user is re-loaded from MongoDB on each request, so role or lab changes take 
 | PUT | `/:id` | instructor (own lab) | Cannot drop `totalQty` below units on loan (422) |
 | PATCH | `/:id/maintenance` | instructor (own lab) | `{ "maintenance": true \| false }`. Ending maintenance auto-promotes waitlists |
 | DELETE | `/:id` | instructor (own lab) | 204 · 409 if it has active bookings |
+| GET | `/:id/image?v=<version>` | any | The product photo (`Cache-Control: immutable`). 404 when there is none. Items expose `imageUrl` (or `null`) |
+| PUT | `/:id/image` | instructor (own lab) | `{ "image": "data:image/webp;base64,..." }`. JPEG/PNG/WebP only, content must match the type, ≤ 1 MB decoded, SVG refused → 422 `fields.image` |
+| DELETE | `/:id/image` | instructor (own lab) | 204. The item falls back to its category tile |
 
 ## Reservations — `/api/reservations`
 

@@ -27,7 +27,9 @@ Assignment 3 rebuilds the same LabShaib application (same user problem, same lab
 | **New feature 2** | — | **Waitlist with auto-promotion**: join the queue for a taken slot; when it frees (cancel, reject, return, or end of maintenance), the first student whose window fits is booked automatically |
 | **Summary view** | KPI cards | **Analytics dashboard** built on MongoDB aggregation pipelines: utilisation per lab, busiest hours, 14-day trend, damage rate, top equipment and lifecycle. Campus-wide for the Super Admin, lab-scoped for instructors |
 | Search / filter | `LIKE` queries | Keyword (regex-escaped) + lab + category + status + clearance + sort, **synced to the URL** |
-| Tests | Manual curl table | **34 automated API tests** (`node:test` + supertest + in-memory MongoDB replica set) |
+| Equipment photos | — | **Optional product photo** per asset: resized in the browser, type-checked on the server (JPEG/PNG/WebP, magic bytes, ≤ 1 MB, SVG refused), stored in MongoDB, and served from a cached, versioned URL. Without a photo, a solid category tile is shown |
+| Look and feel | Single light theme | **Light, dark and system themes**, a floating navbar, picture-led equipment cards, solid status colours, a role-aware footer and subtle motion (reduced-motion respected) |
+| Tests | Manual curl table | **37 automated API tests** (`node:test` + supertest + in-memory MongoDB replica set) |
 
 Carried forward unchanged in behaviour: the conflict rule `StartA < EndB AND EndA > StartB`, the 4.0 h quota, the 15 min minimum, no past slots, lab opening hours, the maintenance block, the earliest-free-window suggestion, the masked CMS in conflict messages, check-out → return inspection (Damaged → Maintenance), and decommissioning only empty labs.
 
@@ -151,19 +153,20 @@ cd assignment-3/server
 npm test        # starts a throw-away in-memory MongoDB replica set; no setup needed
 ```
 
-**34 tests, all passing**, grouped as:
+**37 tests, all passing**, grouped as:
 
 | Group | Normal cases | Unauthorized / invalid cases |
 | :-- | :-- | :-- |
 | Auth | register (201, bcrypt `$2b$12$`, HttpOnly cookie), login → me → logout | 422 per-field, 409 duplicate CMS, same 401 for wrong password / unknown email, NoSQL injection, 401 no token, 401 forged JWT |
 | HTTP | — | 404 JSON route, 400 bad JSON, 400 bad id, 404 missing record |
 | Equipment | search + filters, instructor create (lab forced to own), edit, maintenance | 403 student create, 403 `OUT_OF_SCOPE` edit/maintain/retire, 422 schema validation, 409 retire with bookings |
+| Photos | upload → versioned `imageUrl` in the catalogue → image served (200, immutable cache) → delete (204, then 404) | 403 student, 403 `OUT_OF_SCOPE` other lab, 401 signed out, 422 SVG / spoofed type / over 1 MB / not a string |
 | Reservations | 201 booking reduces units, check-out → damaged return → Maintenance | 409 conflict with masked CMS + suggestion, 422 quota/sequence/past/hours, 422 missing fields, 409 maintenance, 403 CMS mismatch, 403 cancel/view/check-in others', 409 invalid transitions, **race: 2 parallel bookings → one 201 + one 409** |
 | Approval *(new)* | PENDING → approve by own-lab instructor, reject releases unit | 403 wrong-lab instructor, 403 student, 409 double approve, 422 no reason |
 | Waitlist *(new)* | join taken slot (#1), cancel → auto-promoted booking | 409 free slot, 409 duplicate, 422 rule violation, 403 leave another's |
 | Admin | commission lab, appoint instructor who can log in, campus + lab analytics | 403 instructor creates lab, 409 duplicate, 409 non-empty lab, 403 student analytics / staff list |
 
-The UI was also driven end to end in a real browser at 1440 px, 768 px and 375 px (27 checks, 0 console errors, no horizontal scroll).
+The UI was also driven end to end in a real browser at 1440 px, 768 px and 375 px (29 checks in light and dark themes, 0 console errors, no horizontal scroll).
 
 ---
 
@@ -179,6 +182,8 @@ The UI was also driven end to end in a real browser at 1440 px, 768 px and 375 p
 | ![Desk](screenshots/12-checkin-desk.png) Scoped check-in desk | ![422](screenshots/13-equipment-422.png) Server 422 shown inline |
 | ![Analytics](screenshots/14-admin-analytics.png) Campus analytics (summary view) | ![Labs](screenshots/15-admin-labs.png) Labs directory |
 | ![Tablet](screenshots/17-catalogue-tablet.png) Tablet 768 px | ![Mobile](screenshots/18-booking-mobile.png) Mobile booking sheet 375 px |
+| ![Dark catalogue](screenshots/20-catalogue-dark.png) Dark theme catalogue | ![Dark login](screenshots/22-login-dark.png) Dark theme sign-in |
+| ![Dark bookings](screenshots/21-bookings-dark.png) Dark theme bookings and footer | ![Mobile nav](screenshots/19-mobile-nav.png) Mobile navigation |
 
 ---
 
@@ -190,9 +195,10 @@ The UI was also driven end to end in a real browser at 1440 px, 768 px and 375 p
 4. Reserve 09:00–11:00 again → **Join waitlist** (#1). Reserve the **Meta Quest 3** → *Request approval* → `PENDING`.
 5. **My bookings** → Upcoming / Waitlist / History → open the **digital pass** → Print.
 6. Sign in as **Engr. Zeeshan Tariq** (LAB-03) → **Approvals** → reject one with a reason, approve the other.
-7. Sign in as **Engr. Asif Bilal** (LAB-01) → **Check-in desk** → Check out → **Inspect return** (checklist, Damaged → asset goes to Maintenance). In **Inventory**, add or edit an asset. Then show the server 403 for another lab's asset with `curl` (see `API.md`).
+7. Sign in as **Engr. Asif Bilal** (LAB-01) → **Check-in desk** → Check out → **Inspect return** (checklist, Damaged → asset goes to Maintenance). In **Inventory**, add or edit an asset and attach a product photo (it appears on the catalogue card). Then show the server 403 for another lab's asset with `curl` (see `API.md`).
 8. **Super Admin** → **Campus analytics** → Laboratories (commission `LAB-05`, decommission it) → Lab in-charges (appoint, reassign).
-9. `cd server && npm test` → 34 passing.
+9. Switch the theme (sun/moon in the navbar, or Light / Dark / System in the footer).
+10. `cd server && npm test` → 37 passing.
 
 **Likely live change:** "change the quota from 4 h to 3 h". Edit `MAX_SESSION_MINUTES` in `server/src/utils/time.js` and in `client/src/utils/format.js` (240 → 180), then `docker compose up --build`. The server messages, the Mongoose validator and the client quota meter all read that constant.
 
