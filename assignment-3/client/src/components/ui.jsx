@@ -101,7 +101,7 @@ export function LoadingState({ variant = 'cards', count = 6, label = 'Loading…
 export function EmptyState({ icon: Icon = SearchX, title, children, action }) {
   return (
     <div className="state state--empty">
-      <span className="state__icon"><Icon size={28} aria-hidden="true" /></span>
+      <span className="state__icon"><Icon size={26} strokeWidth={1.75} aria-hidden="true" /></span>
       <h3>{title}</h3>
       {children && <p>{children}</p>}
       {action}
@@ -123,12 +123,9 @@ export function ErrorState({ error, onRetry, title = 'Something went wrong' }) {
 export function KpiCard({ icon: Icon, label, value, sub, tone = 'primary' }) {
   return (
     <article className={`kpi kpi--${tone}`}>
-      <span className="kpi__icon"><Icon size={22} aria-hidden="true" /></span>
-      <div>
-        <p className="kpi__label">{label}</p>
-        <p className="kpi__value">{value}</p>
-        {sub && <p className="kpi__sub">{sub}</p>}
-      </div>
+      <p className="kpi__label"><span className="kpi__icon"><Icon size={14} strokeWidth={2.25} aria-hidden="true" /></span>{label}</p>
+      <p className="kpi__value">{value}</p>
+      {sub && <p className="kpi__sub">{sub}</p>}
     </article>
   );
 }

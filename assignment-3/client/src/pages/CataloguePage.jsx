@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { Boxes, CircleCheck, CalendarClock, Gauge, Search, RotateCcw, CalendarCheck2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Boxes, CircleCheck, CalendarClock, Gauge, Search, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useResource, useDebounced } from '../hooks/useResource.js';
@@ -17,6 +17,7 @@ export default function CataloguePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState(null);
+  const [showFilters, setShowFilters] = useState(false); // progressive disclosure on phones/tablets
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) ?? '']));
   const [q, setQ] = useState(filters.q);
   const debouncedQ = useDebounced(q, 300);
@@ -39,6 +40,7 @@ export default function CataloguePage() {
   const labs = useResource((signal) => api.get('/labs', { signal }).then((r) => r.data), []);
 
   const anyFilter = FILTER_KEYS.some((k) => k !== 'sort' && filters[k]) || q;
+  const activeFilters = ['lab', 'category', 'status', 'clearance'].filter((k) => filters[k]).length;
   const reset = () => { setQ(''); setParams({}, { replace: true }); };
   const kpis = catalogue.data?.kpis;
   const isStudent = user.role === 'student';
@@ -46,11 +48,10 @@ export default function CataloguePage() {
   return (
     <>
       <PageHeader
-        eyebrow={isStudent ? 'Student portal' : 'Campus catalogue'}
+        eyebrow={isStudent ? `Good to see you, ${user.name.split(' ')[0]}` : 'Campus catalogue'}
         title="Equipment catalogue"
-        actions={isStudent && <Link to="/bookings" className="btn btn--accent"><CalendarCheck2 size={16} aria-hidden="true" /><span>My bookings</span></Link>}
       >
-        Live inventory across NUST SEECS laboratories. Availability, conflicts and the 4-hour quota are checked by the server as you book.
+        Find equipment across every SEECS lab and book a slot. Clashes and the 4‑hour limit are checked while you choose a time.
       </PageHeader>
 
       <section className="kpi-grid" aria-label="Fleet summary">
@@ -61,7 +62,7 @@ export default function CataloguePage() {
       </section>
 
       <section className="panel filters" aria-label="Search and filters">
-        <div className="filters__grid">
+        <div className={`filters__grid ${showFilters ? 'is-open' : ''}`}>
           <Field label="Search equipment or specs" className="filters__search">
             {(a11y) => (
             <div className="input-icon">
@@ -70,6 +71,14 @@ export default function CataloguePage() {
             </div>
             )}
           </Field>
+          <button
+            type="button" className="btn btn--secondary filters__toggle" aria-expanded={showFilters} aria-controls="more-filters"
+            onClick={() => setShowFilters((v) => !v)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" /><span>Filters</span>
+            {activeFilters > 0 && <span className="filters__badge">{activeFilters}</span>}
+          </button>
+          <div className="filters__more" id="more-filters">
           <Field label="Laboratory">
             <select className="input" value={filters.lab} onChange={(e) => setFilter('lab', e.target.value)}>
               <option value="">All laboratories</option>
@@ -94,6 +103,7 @@ export default function CataloguePage() {
               {CLEARANCES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
+          </div>
         </div>
         <div className="filters__bar">
           <p className="filters__count" aria-live="polite">

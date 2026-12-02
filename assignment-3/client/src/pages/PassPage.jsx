@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useResource } from '../hooks/useResource.js';
 import { LoadingState, ErrorState, StatusBadge, Button } from '../components/ui.jsx';
 import { formatDate, formatDateTime, hours, show } from '../utils/format.js';
-import logo from '../assets/logo.svg';
+import { BrandLogo } from '../components/Layout.jsx';
 
 /** Deterministic barcode bars derived from the pass reference (visual only, not a scannable code). */
 function Barcode({ value }) {
@@ -43,7 +43,7 @@ export default function PassPage() {
 
       <article className="voucher" aria-labelledby="voucher-title">
         <header className="voucher__head">
-          <img src={logo} alt="LabShaib" width="150" height="32" />
+          <BrandLogo width={140} />
           <div className="voucher__head-right">
             <p className="eyebrow">Digital reservation pass</p>
             <StatusBadge status={r.status} />

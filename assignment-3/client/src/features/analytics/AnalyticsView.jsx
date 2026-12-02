@@ -13,7 +13,9 @@ import { formatDate, formatDateTime } from '../../utils/format.js';
  *  - return condition uses the status trio #15803d / #f59e0b / #b91c1c (passes CVD + normal-vision checks),
  *    always beside a text label, and amber's low contrast is relieved by direct labels + the table view.
  */
-const CONDITION_COLOR = { Pristine: '#15803d', Minor: '#f59e0b', Damaged: '#b91c1c' };
+// Solid, stable status colours (no tints): one fixed colour per state, matching the status badges.
+const CONDITION_COLOR = { Pristine: '#15803d', Minor: '#b45309', Damaged: '#b91c1c' };
+const STATUS_COLOR = { PENDING: '#b45309', CONFIRMED: '#2563eb', 'IN-LAB': '#0f766e', RETURNED: '#15803d', CANCELLED: '#475569', REJECTED: '#b91c1c' };
 
 function ChartCard({ title, caption, children, table }) {
   return (
@@ -219,7 +221,7 @@ export function AnalyticsView() {
           caption="Every reservation by current status."
           table={<DataTable columns={['Status', 'Count']} rows={s.statusBreakdown.map((x) => [x.status, x.count])} />}
         >
-          <BarList items={s.statusBreakdown.map((x) => ({ key: x.status, label: x.status === 'PENDING' ? 'Awaiting approval' : x.status.charAt(0) + x.status.slice(1).toLowerCase(), value: x.count, detail: `${x.count} of ${t.bookings} bookings` }))} />
+          <BarList colorFor={(i) => STATUS_COLOR[i.key]} items={s.statusBreakdown.map((x) => ({ key: x.status, label: x.status === 'PENDING' ? 'Awaiting approval' : x.status.charAt(0) + x.status.slice(1).toLowerCase(), value: x.count, detail: `${x.count} of ${t.bookings} bookings` }))} />
         </ChartCard>
       </div>
       <p className="muted small analytics__foot"><Clock3 size={14} aria-hidden="true" /> All times are Pakistan Standard Time (Asia/Karachi).</p>

@@ -19,8 +19,8 @@ export default function AdminPage() {
   ];
   return (
     <>
-      <PageHeader eyebrow="Super Admin · Dean of Laboratories" title="Campus command centre">
-        Campus-wide oversight: commission and decommission laboratories, appoint lab in-charges, and track how the equipment fleet is used.
+      <PageHeader eyebrow="Dean of Laboratories" title="Campus command centre">
+        See how the fleet is used across campus, run the laboratories, and appoint the people in charge of them.
       </PageHeader>
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Command centre sections" />
       <section id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="tab-panel">

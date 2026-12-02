@@ -13,6 +13,7 @@ import {
 import { Modal, ConfirmDialog } from '../components/Modal.jsx';
 import { EquipmentFormModal } from '../features/equipment/EquipmentFormModal.jsx';
 import { AnalyticsView } from '../features/analytics/AnalyticsView.jsx';
+import { EquipmentMedia } from '../features/equipment/EquipmentMedia.jsx';
 import { formatDate, formatDateTime, hours, labNow, show } from '../utils/format.js';
 
 export default function LabDeskPage() {
@@ -47,8 +48,8 @@ export default function LabDeskPage() {
 
   return (
     <>
-      <PageHeader eyebrow={`Scoped facility access · ${lab?.code}`} title={`${lab?.name ?? 'Lab'} desk`}>
-        {lab?.room} · open {lab?.openTime}–{lab?.closeTime}. You manage approvals, check-outs, return inspections and inventory for <strong>this lab only</strong>; the server rejects actions on other labs with 403.
+      <PageHeader eyebrow={`${lab?.code} · ${lab?.room}`} title={`${lab?.name ?? 'Lab'} desk`}>
+        Open {lab?.openTime}–{lab?.closeTime}. Approvals, check-outs, return inspections and inventory for this lab only.
       </PageHeader>
 
       <section className="kpi-grid" aria-label="Today at a glance">
@@ -347,7 +348,7 @@ function InventoryPanel({ lab, onChange }) {
             <tbody>
               {list.data.items.map((it) => (
                 <tr key={it._id}>
-                  <td><strong>{it.name}</strong><br /><span className="mono small muted">{it.tag}</span></td>
+                  <td><div className="asset-cell"><EquipmentMedia item={it} size="thumb" /><div><strong>{it.name}</strong><br /><span className="mono small muted">{it.tag}</span></div></div></td>
                   <td>{it.category}</td>
                   <td className="mono">{it.availableQty} / {it.totalQty}</td>
                   <td><StatusBadge status={it.status} /></td>

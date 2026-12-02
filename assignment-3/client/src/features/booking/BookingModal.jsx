@@ -10,6 +10,7 @@ import { useDebounced } from '../../hooks/useResource.js';
 import { Modal } from '../../components/Modal.jsx';
 import { Button, Field, Alert, StatusBadge, ClearanceBadge } from '../../components/ui.jsx';
 import { DayTimeline } from './DayTimeline.jsx';
+import { EquipmentMedia } from '../equipment/EquipmentMedia.jsx';
 import {
   PURPOSES, DEPARTMENTS, MAX_SESSION_MINUTES, toMinutes, hours, labNow, addDays, formatDate,
 } from '../../utils/format.js';
@@ -234,6 +235,7 @@ export function BookingModal({ item, open, onClose, onBooked, readOnly = false }
           )}
 
           <aside className="booking__side" aria-label="Availability">
+            <EquipmentMedia item={item} size="side" />
             <div className="booking__item">
               <div className="booking__item-row">
                 <StatusBadge status={item.status} />

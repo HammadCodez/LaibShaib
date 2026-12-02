@@ -80,7 +80,7 @@ export default function LoginPage() {
 
       <section className="demo-box" aria-labelledby="demo-title">
         <h2 id="demo-title">Demo accounts</h2>
-        <p>{DEMO_PASSWORD ? 'Pick a persona to fill in the form.' : 'Pick a persona to fill in the email. The demo password is in the README.'}</p>
+        <p>{DEMO_PASSWORD ? 'Pick a role to fill in the form.' : 'Pick a role to fill in the email. The demo password is in the README.'}</p>
         <ul>
           {DEMOS.map((d) => (
             <li key={d.email}>

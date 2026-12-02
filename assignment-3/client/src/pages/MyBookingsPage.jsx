@@ -66,7 +66,7 @@ export default function MyBookingsPage() {
         title="My bookings"
         actions={<Link to="/catalogue" className="btn btn--primary"><CalendarPlus size={16} aria-hidden="true" /><span>New reservation</span></Link>}
       >
-        Digital passes, approval decisions and your place in waitlists, all in one place.
+        Your passes, approval decisions and waitlist places.
       </PageHeader>
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Booking views" />
