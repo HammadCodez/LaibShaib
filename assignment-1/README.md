@@ -12,13 +12,13 @@
 
 Below is the screenshots of the system as required in the assignment 1 deliverables.
 
-## 📸 System Interface Preview
+## System Interface Preview
 
 ![LabShaib Dashboard Preview](./assets/dashboard-preview.jpg)
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
 1. [Assigned Idea & Core Scheduling Rules](#1-assigned-idea--core-scheduling-rules)
 2. [WDLC Design Note (Web Development Life Cycle)](#2-wdlc-design-note-web-development-life-cycle)
@@ -89,7 +89,7 @@ The development of **LabShaib** strictly followed the 5 stages of the Web Develo
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
 │  STAGE 1:       │     │  STAGE 2:       │     │  STAGE 3:       │     │  STAGE 4:       │     │  STAGE 5:       │
-│  Requirements   │────▶│  UI/UX Design   │────▶│  Implementation │────▶│  Testing &      │────▶│  Deployment &   │
+│  Requirements   │---->│  UI/UX Design   │---->│  Implementation │---->│  Testing &      │---->│  Deployment &   │
 │  Analysis       │     │  & Wireframes   │     │  (Pure HTML/CSS)│     │  Edge Cases     │     │  Maintenance    │
 └─────────────────┘     └─────────────────┘     └─────────────────┘     └─────────────────┘     └─────────────────┘
 ```
@@ -145,7 +145,7 @@ The course curriculum divides the system into three progressive stages. Below is
 ### Method 0: Live Production Web Application (Instant Evaluation)
 
 Access the live deployed application instantly at:  
-👉 **[https://labshaib.vercel.app](https://labshaib.vercel.app)**
+**[https://labshaib.vercel.app](https://labshaib.vercel.app)**
 
 ### Method 1: Direct File Execution (Zero Setup)
 

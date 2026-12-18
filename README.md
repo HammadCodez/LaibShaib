@@ -11,7 +11,7 @@
 
 ---
 
-## 🏛️ Project Overview
+## Project Overview
 **LabShaib** is an institutional laboratory equipment scheduling, inventory tracking, and conflict prevention web application designed specifically for **NUST SEECS and engineering departments**.
 
 It addresses the real-world friction students and lab engineers face:
@@ -21,7 +21,7 @@ It addresses the real-world friction students and lab engineers face:
 
 ---
 
-## 📁 Repository Structure by Assignment Stage
+## Repository Structure by Assignment Stage
 
 Per course guidelines (*"GitHub must retain the three assignment stages through folders, branches or tagged commits"*), this repository is structured into isolated assignment milestones:
 
@@ -31,10 +31,10 @@ Per course guidelines (*"GitHub must retain the three assignment stages through 
 
 ---
 
-## 🚀 Accessing & Running Assignment 1
+## Accessing & Running Assignment 1
 
 ### Live Production Deployment
-* **Live Web App:** 👉 [https://labshaib.vercel.app](https://labshaib.vercel.app)
+* **Live Web App:** [https://labshaib.vercel.app](https://labshaib.vercel.app)
 
 ### Local File Execution (Zero Dependencies)
 1. Clone or download this repository.

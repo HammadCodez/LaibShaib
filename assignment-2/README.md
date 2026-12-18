@@ -106,16 +106,16 @@ Each case below was executed against the running server with `curl` and in the b
 
 | # | Case | Request | Expected | Observed |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | **Missing / invalid input** | `POST /api/reservations.php` with `{"cmsId":"12ab"}` | `422 VALIDATION_FAILED` with a message per field | ✅ 422; per-field errors for `cmsId`, `email`, `date`, `startTime`, `compliance`, … |
-| 2 | **Missing CSRF token** | `POST /api/reservations.php` without `X-CSRF-Token` | `403 CSRF_INVALID` | ✅ 403 |
-| 3 | **Successful create** | Valid booking for EQ-006, tomorrow 11:00–13:00 | `201` + `PASS-2026-501399-NN`; available units drop by 1 | ✅ 201; catalogue shows one fewer unit |
-| 4 | **Successful update** | As instructor: `PATCH /api/equipment.php?id=7 {"action":"toggleMaintenance"}`, plus `PUT` edit via the Edit modal | `200`, status changes to `Maintenance` and is persisted | ✅ 200; persists after reload |
-| 5 | **Unauthorized: out-of-scope** | Instructor (LAB-01) does `PATCH /api/equipment.php?id=1` (a LAB-02 asset) | `403 OUT_OF_SCOPE` | ✅ 403 "This asset belongs to Circuits & Telecom Lab…" |
-| 6 | **Invalid operation: slot conflict** | Book EQ-006 tomorrow 10:00–12:00 (overlaps the 09:00–11:00 seed booking) | `409 SLOT_CONFLICT` with masked CMS `489***` and suggestion `11:00–13:00` | ✅ 409; UI offers a one-click "Use earliest free window" |
-| 7 | **Quota rule** | 11:00–16:00 (5h) | `422 QUOTA_EXCEEDED` | ✅ blocked, quota meter turns red |
-| 8 | **Ownership** | Student books with `cmsId: "501140"` (another student) | `403 OWNERSHIP_MISMATCH` | ✅ 403 |
-| 9 | **Invalid transition** | Cancel a booking that is already `IN-LAB` | `409 INVALID_TRANSITION` | ✅ 409 |
-| 10 | **Server-side validation behind the browser** | Remove the `pattern` attribute in DevTools, save tag `bad-tag` | Server rejects even though browser validation was bypassed | ✅ 422 shown inline under the field (screenshot 06) |
+| 1 | **Missing / invalid input** | `POST /api/reservations.php` with `{"cmsId":"12ab"}` | `422 VALIDATION_FAILED` with a message per field | PASS: 422; per-field errors for `cmsId`, `email`, `date`, `startTime`, `compliance`, … |
+| 2 | **Missing CSRF token** | `POST /api/reservations.php` without `X-CSRF-Token` | `403 CSRF_INVALID` | PASS: 403 |
+| 3 | **Successful create** | Valid booking for EQ-006, tomorrow 11:00–13:00 | `201` + `PASS-2026-501399-NN`; available units drop by 1 | PASS: 201; catalogue shows one fewer unit |
+| 4 | **Successful update** | As instructor: `PATCH /api/equipment.php?id=7 {"action":"toggleMaintenance"}`, plus `PUT` edit via the Edit modal | `200`, status changes to `Maintenance` and is persisted | PASS: 200; persists after reload |
+| 5 | **Unauthorized: out-of-scope** | Instructor (LAB-01) does `PATCH /api/equipment.php?id=1` (a LAB-02 asset) | `403 OUT_OF_SCOPE` | PASS: 403 "This asset belongs to Circuits & Telecom Lab…" |
+| 6 | **Invalid operation: slot conflict** | Book EQ-006 tomorrow 10:00–12:00 (overlaps the 09:00–11:00 seed booking) | `409 SLOT_CONFLICT` with masked CMS `489***` and suggestion `11:00–13:00` | PASS: 409; UI offers a one-click "Use earliest free window" |
+| 7 | **Quota rule** | 11:00–16:00 (5h) | `422 QUOTA_EXCEEDED` | PASS: blocked, quota meter turns red |
+| 8 | **Ownership** | Student books with `cmsId: "501140"` (another student) | `403 OWNERSHIP_MISMATCH` | PASS: 403 |
+| 9 | **Invalid transition** | Cancel a booking that is already `IN-LAB` | `409 INVALID_TRANSITION` | PASS: 409 |
+| 10 | **Server-side validation behind the browser** | Remove the `pattern` attribute in DevTools, save tag `bad-tag` | Server rejects even though browser validation was bypassed | PASS: 422 shown inline under the field (screenshot 06) |
 
 Example:
 
