@@ -103,7 +103,7 @@ The development of **LabShaib** strictly followed the 5 stages of the Web Develo
 ### Stage 2: UI/UX System Design & Wireframing
 
 - Produced full ASCII wireframes and functional blueprints across Mobile (<640px), Tablet (640–1024px), and Desktop (>1024px) viewports (see [`WIREFRAMES.md`](../WIREFRAMES.md)).
-- Designed a decoupled 4-layer design token system in [`docs/brand.md`](../docs/brand.md) with NUST Deep Navy (`#002D62`) and Modern Engineering Teal (`#0D9488`).
+- Designed a decoupled 4-layer CSS custom-property token system in [`styles.css`](./styles.css) with NUST Deep Navy (`#002D62`) and Modern Engineering Teal (`#0D9488`).
 - Crafted the **LabShaib** minimal oscilloscope reticle vector logo mark representing test & measurement laboratory gear.
 
 ### Stage 3: Technical Implementation (Pure Vanilla Stack)

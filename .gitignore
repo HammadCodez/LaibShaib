@@ -1,7 +1,7 @@
 # Internal Agent & Instruction Files (Never push to GitHub)
 agents.md
 CLAUDE.md
-docs/
+/docs/
 
 # Course Reference Materials & Assignment Prompts
 *.docx
@@ -21,11 +21,13 @@ desktop.ini
 node_modules/
 
 # Internal Testing Harness & Playwright (Never push to GitHub)
-package.json
-package-lock.json
-playwright.config.*
-tests/
-e2e/
+# Anchored to the repo root: assignment-3/ ships its own package.json files and
+# API tests as graded deliverables (see docs/decisions.md D-008).
+/package.json
+/package-lock.json
+/playwright.config.*
+/tests/
+/e2e/
 test-results/
 playwright-report/
 .playwright/
@@ -34,3 +36,10 @@ playwright-report/
 # Assignment 2 generated SQLite database (local only, rebuilt by database/init.php)
 assignment-2/database/*.sqlite
 assignment-2/database/*.sqlite-journal
+
+# Assignment 3 secrets and build output (never commit real credentials)
+.env
+.env.*
+!.env.example
+dist/
+coverage/
