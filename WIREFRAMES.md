@@ -1,4 +1,4 @@
-# 📐 LabShaib — System Wireframes & Specification Document
+# LabShaib — System Wireframes & Specification Document
 **Course:** CS344 — Web Engineering (Assignment 1)  
 **Assigned Topic:** Idea #04 — Lab Equipment Reservation  
 **Student Name:** Muhammad Hammad Butt  
@@ -8,7 +8,7 @@
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 1. [Executive Summary & Multi-Tier Role Hierarchy](#1-executive-summary--multi-tier-role-hierarchy)
 2. [Global Navigation & Role Switcher Bar](#2-global-navigation--role-switcher-bar)
 3. [Page View 1: Student Equipment Discovery & Booking Hub](#3-page-view-1-student-equipment-discovery--booking-hub)
@@ -56,16 +56,16 @@ The application implements a 3-tier hierarchical role structure to mirror the re
 ### Role Capabilities Matrix:
 | Feature / Action | Student | Lab Instructor (Scoped) | Super Admin (Institutional) |
 | :--- | :---: | :---: | :---: |
-| Browse catalogue & search specs across all labs | ✅ | ✅ | ✅ |
-| Check real-time slot availability & conflicts | ✅ | ✅ | ✅ |
-| Book equipment (enforcing 4h max quota) | ✅ | ❌ | ❌ |
-| View own digital passes & cancel booking | ✅ | ❌ | ❌ |
-| Manage equipment for assigned lab (Add / Edit / Retire) | ❌ | ✅ (Own Lab Only) | ✅ (All Labs) |
-| Toggle equipment status (Operational / Maintenance) | ❌ | ✅ (Own Lab Only) | ✅ (All Labs) |
-| Student check-out verification & return inspection | ❌ | ✅ (Own Lab Only) | ✅ (All Labs) |
-| Add new laboratory facilities | ❌ | ❌ | ✅ |
-| Appoint & re-assign Lab Instructors to labs | ❌ | ❌ | ✅ |
-| Global institutional analytics & audit logs | ❌ | ❌ | ✅ |
+| Browse catalogue & search specs across all labs | Yes | Yes | Yes |
+| Check real-time slot availability & conflicts | Yes | Yes | Yes |
+| Book equipment (enforcing 4h max quota) | Yes | No | No |
+| View own digital passes & cancel booking | Yes | No | No |
+| Manage equipment for assigned lab (Add / Edit / Retire) | No | Yes (Own Lab Only) | Yes (All Labs) |
+| Toggle equipment status (Operational / Maintenance) | No | Yes (Own Lab Only) | Yes (All Labs) |
+| Student check-out verification & return inspection | No | Yes (Own Lab Only) | Yes (All Labs) |
+| Add new laboratory facilities | No | No | Yes |
+| Appoint & re-assign Lab Instructors to labs | No | No | Yes |
+| Global institutional analytics & audit logs | No | No | Yes |
 
 ---
 
