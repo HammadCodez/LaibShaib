@@ -1,9 +1,9 @@
-# LabShaib — Assignment 3 local stack:  docker compose up --build   →  http://localhost:8080
+# LabShaib — group project local stack:  docker compose up --build   →  http://localhost:8080
 #   mongo : MongoDB 8 as a single-node replica set (transactions are used for race-safe booking)
 #   api   : Express REST API (seeds demo data on first start when the database is empty)
 #   web   : nginx serving the React build and proxying /api → api (same origin for the auth cookie)
-# Secrets come from assignment-3/.env (git-ignored). Copy .env.example to .env first.
-name: labshaib
+# Secrets come from project/.env (git-ignored). Copy .env.example to .env first.
+name: labshaib-project # separate containers and data from assignment-3
 
 services:
   mongo:
@@ -26,7 +26,7 @@ services:
       NODE_ENV: production
       PORT: 4000
       MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/labshaib?replicaSet=rs0}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in assignment-3/.env (copy .env.example)}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in project/.env (copy .env.example)}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8080}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}

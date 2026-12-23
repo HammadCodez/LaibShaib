@@ -10,7 +10,9 @@ export const SCHOOLS = [
 
 export const CATEGORIES = ['Oscilloscopes', 'FPGA Boards', 'AI & Robotics', '3D Printers', 'Signal Generators', 'Logic Analyzers'];
 export const CLEARANCES = ['Open', 'FYP/Research'];
+/** Statuses shown to users. 'Reserved' means every unit is in use right now, and is calculated, never stored. */
 export const EQUIPMENT_STATUSES = ['Available', 'Reserved', 'Maintenance'];
+export const STORED_EQUIPMENT_STATUSES = ['Available', 'Maintenance'];
 
 export const DEPARTMENTS = [
   'BS Software Engineering - SE15B',

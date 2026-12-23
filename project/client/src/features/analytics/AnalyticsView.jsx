@@ -158,15 +158,15 @@ export function AnalyticsView() {
       <div className="chart-grid">
         <ChartCard
           title="Lab utilisation"
-          caption="Share of each lab's units currently out on loan (maintenance excluded)."
-          table={<DataTable columns={['Lab', 'Units out', 'Total', 'Utilisation', 'Bookings', 'Hours']} rows={s.labUtilization.map((l) => [`${l.code} ${l.name}`, l.unitsOut, l.totalUnits, `${l.utilization}%`, l.bookings, l.bookedHours])} />}
+          caption="Most units booked at the same time today, as a share of each lab's units."
+          table={<DataTable columns={['Lab', 'Peak units today', 'Total', 'Peak use', 'Bookings', 'Hours']} rows={s.labUtilization.map((l) => [`${l.code} ${l.name}`, l.peakUnits, l.totalUnits, `${l.utilization}%`, l.bookings, l.bookedHours])} />}
         >
           <BarList
             max={100}
             format={(v) => `${v}%`}
             items={s.labUtilization.map((l) => ({
               key: l.code, label: `${l.code} · ${l.name}`, value: l.utilization,
-              detail: `${l.unitsOut} of ${l.totalUnits} units out · ${l.maintenanceUnits} in maintenance · ${l.bookings} bookings · ${l.bookedHours} h booked`,
+              detail: `${l.peakUnits} of ${l.totalUnits} units at the busiest time today · ${l.maintenanceUnits} in maintenance · ${l.bookings} bookings · ${l.bookedHours} h booked`,
             }))}
           />
         </ChartCard>

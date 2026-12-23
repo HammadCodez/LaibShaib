@@ -259,7 +259,8 @@ export function BookingModal({ item, open, onClose, onBooked, readOnly = false }
                 {check.state === 'checking' && <p className="live-check__pending"><Loader2 size={16} className="spin" aria-hidden="true" /> Checking availability…</p>}
                 {slot?.available && !submitError && (
                   <Alert tone="success" icon={CheckCircle2} title="Slot available">
-                    {slot.requiresApproval ? 'FYP/Research equipment: your request goes to the lab engineer for approval.' : `${hours(slot.durationMinutes)} session. No overlaps found.`}
+                    {slot.requiresApproval ? 'FYP/Research equipment: your request goes to the lab engineer for approval.' : `${hours(slot.durationMinutes)} session.`}
+                    {' '}<strong>{slot.unitsFree} of {slot.totalQty}</strong> {slot.totalQty === 1 ? 'unit' : 'units'} free for this time.
                   </Alert>
                 )}
                 {(blocked || submitError?.code) && !submitError?.fields?.cmsId && (
@@ -302,7 +303,7 @@ function ResultView({ result, item, onClose }) {
       <div className="result">
         <span className="result__icon result__icon--warning"><ListPlus size={28} aria-hidden="true" /></span>
         <p className="result__lead">You are <strong>#{data.position}</strong> in the queue for {formatDate(data.date)}, {data.startTime}–{data.endTime}.</p>
-        <p className="muted">If the current booking is cancelled or rejected, LabShaib books the slot for you automatically, and it appears under My bookings.</p>
+        <p className="muted">If a unit frees up for this time, LabShaib books the slot for you automatically, and it appears under My bookings.</p>
         <div className="btn-row btn-row--center">
           <Link className="btn btn--secondary" to="/bookings">View my bookings</Link>
           <Button onClick={onClose}>Done</Button>

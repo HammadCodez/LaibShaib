@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CATEGORIES, CLEARANCES, EQUIPMENT_STATUSES, TAG_RE } from './constants.js';
+import { CATEGORIES, CLEARANCES, STORED_EQUIPMENT_STATUSES, TAG_RE } from './constants.js';
 import { imageUrlFor } from '../utils/image.js';
 
 /** Optional product photo, stored in MongoDB (works on hosts without a persistent disk). Never sent in lists. */
@@ -19,11 +19,8 @@ const equipmentSchema = new mongoose.Schema(
       min: [1, 'Quantity must be 1–50.'], max: [50, 'Quantity must be 1–50.'],
       validate: { validator: Number.isInteger, message: 'Quantity must be a whole number.' },
     },
-    availableQty: {
-      type: Number, required: true, min: [0, 'Available units cannot be negative.'],
-      validate: { validator(v) { return this.totalQty == null || v <= this.totalQty; }, message: 'Available units cannot exceed total units.' },
-    },
-    status: { type: String, required: true, enum: EQUIPMENT_STATUSES, default: 'Available' },
+    // Free units and the 'Reserved' status are not stored: services/availability.js calculates them from bookings.
+    status: { type: String, required: true, enum: STORED_EQUIPMENT_STATUSES, default: 'Available' },
     clearance: { type: String, required: [true, 'Clearance is required.'], enum: CLEARANCES },
     specs: { type: String, required: [true, 'Specifications are required.'], trim: true, minlength: [10, 'At least 10 characters.'], maxlength: [500, 'At most 500 characters.'] },
     /** Bumped inside every booking transaction so concurrent bookings collide on this document (D-011). */

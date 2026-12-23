@@ -1,7 +1,7 @@
 {
   "name": "labshaib-web",
   "version": "3.0.0",
-  "description": "LabShaib Assignment 3 — React client",
+  "description": "LabShaib group project: React client",
   "private": true,
   "type": "module",
   "scripts": {

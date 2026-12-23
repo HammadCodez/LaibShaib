@@ -11,7 +11,7 @@ import { Router } from 'express';
 import { WaitlistEntry } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { validateBookingBody } from '../services/validators.js';
-import { evaluateSlot, loadEquipmentForBooking } from '../services/scheduling.js';
+import { evaluateSlot, loadEquipmentForBooking, statusForSlotCode } from '../services/scheduling.js';
 import { objectId, str } from '../utils/input.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -55,13 +55,13 @@ router.post('/', requireRole('student'), async (req, res) => {
   const equipment = await loadEquipmentForBooking(equipmentId);
   if (!equipment) throw ApiError.notFound('Equipment');
 
-  const slot = await evaluateSlot(equipment, fields);
+  const slot = await evaluateSlot(equipment, fields, { userId: req.user._id });
   if (slot.available) {
     throw ApiError.conflict('SLOT_AVAILABLE', 'This slot is free — book it directly instead of joining the waitlist.');
   }
   if (!slot.waitlistable) {
     // Rule violations (quota, past, hours, maintenance) cannot be waited out.
-    throw new ApiError(slot.code === 'UNDER_MAINTENANCE' ? 409 : 422, slot.code, slot.reason);
+    throw new ApiError(statusForSlotCode(slot.code), slot.code, slot.reason);
   }
   const waiting = await WaitlistEntry.countDocuments({ user: req.user._id, status: 'WAITING' });
   if (waiting >= MAX_WAITING_PER_STUDENT) {

@@ -10,6 +10,7 @@ import { Lab, Equipment, User } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { objectId, str } from '../utils/input.js';
 import { ApiError } from '../utils/ApiError.js';
+import { summariseUnits, withAvailability } from '../services/availability.js';
 
 const router = Router();
 router.use(authenticate);
@@ -28,29 +29,19 @@ function pick(body, keys) {
 router.get('/', async (_req, res) => {
   const [labs, stock, staff] = await Promise.all([
     Lab.find().sort({ code: 1 }).lean(),
-    Equipment.aggregate([
-      {
-        $group: {
-          _id: '$lab',
-          assetCount: { $sum: 1 },
-          totalUnits: { $sum: '$totalQty' },
-          freeUnits: { $sum: { $cond: [{ $eq: ['$status', 'Available'] }, '$availableQty', 0] } },
-          maintenanceCount: { $sum: { $cond: [{ $eq: ['$status', 'Maintenance'] }, 1, 0] } },
-        },
-      },
-    ]),
+    Equipment.find().select('lab totalQty status').lean().then((rows) => withAvailability(rows)),
     User.find({ role: 'instructor' }, { name: 1, email: 1, staffId: 1, lab: 1 }).lean(),
   ]);
-  const byLab = new Map(stock.map((s) => [String(s._id), s]));
   const data = labs.map((lab) => {
-    const s = byLab.get(String(lab._id)) ?? { assetCount: 0, totalUnits: 0, freeUnits: 0, maintenanceCount: 0 };
+    const assets = stock.filter((item) => String(item.lab) === String(lab._id));
+    const units = summariseUnits(assets);
     return {
       ...lab,
-      assetCount: s.assetCount,
-      totalUnits: s.totalUnits,
-      freeUnits: s.freeUnits,
-      maintenanceCount: s.maintenanceCount,
-      utilization: s.totalUnits ? Math.round(((s.totalUnits - s.freeUnits) / s.totalUnits) * 100) : 0,
+      assetCount: assets.length,
+      totalUnits: units.totalUnits,
+      freeUnits: units.freeUnits,
+      maintenanceCount: units.maintenanceCount,
+      utilization: units.utilization,
       instructors: staff.filter((u) => String(u.lab) === String(lab._id)).map(({ lab: _l, ...u }) => u),
     };
   });

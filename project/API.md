@@ -1,4 +1,4 @@
-# LabShaib REST API — Assignment 3
+# LabShaib REST API — Group Project
 
 Base URL: `/api` (Docker: `http://localhost:8080/api`; dev: `http://localhost:4000/api`).
 All bodies are JSON. Responses use one envelope:
@@ -33,7 +33,7 @@ The user is re-loaded from MongoDB on each request, so role or lab changes take 
 | 401 | No token, expired or forged token, wrong credentials (`INVALID_CREDENTIALS`) |
 | 403 | Wrong role (`FORBIDDEN`), another lab (`OUT_OF_SCOPE`), not your record (`NOT_OWNER`), CMS mismatch (`OWNERSHIP_MISMATCH`) |
 | 404 | Record or route not found |
-| 409 | Slot taken (`SLOT_CONFLICT`, `NO_UNITS`), `UNDER_MAINTENANCE`, `INVALID_TRANSITION`, duplicates, `LAB_NOT_EMPTY`, `HAS_ACTIVE_BOOKINGS`, `SLOT_AVAILABLE`, `WAITLIST_LIMIT` |
+| 409 | Slot taken (`SLOT_CONFLICT`), `ALREADY_BOOKED`, `UNDER_MAINTENANCE`, `INVALID_TRANSITION`, duplicates, `LAB_NOT_EMPTY`, `HAS_ACTIVE_BOOKINGS`, `SLOT_AVAILABLE`, `WAITLIST_LIMIT` |
 | 413 | Body larger than 20 kB |
 | 422 | Validation failed (`VALIDATION_FAILED` with `fields`), `QUOTA_EXCEEDED`, `PAST_SLOT`, `OUTSIDE_HOURS`, `INVALID_SEQUENCE`, `TOO_SHORT` |
 | 429 | More than 20 login or register attempts per 15 min per IP |
@@ -73,9 +73,9 @@ The user is re-loaded from MongoDB on each request, so role or lab changes take 
 | :-- | :-- | :-- | :-- |
 | GET | `/?q=&lab=&category=&status=&clearance=&scope=mine&sort=` | any | `{ items, total, kpis }`. `q` is a case-insensitive, regex-escaped match on name, specs, tag and category. `sort` = `name`, `available`, `newest` or `tag` |
 | GET | `/:id` | any | One item |
-| GET | `/:id/schedule?date=YYYY-MM-DD` | any | Taken windows for the day (CMS masked) + waitlist count |
+| GET | `/:id/schedule?date=YYYY-MM-DD` | any | `bands` (units in use and free, by time), `slots` (bookings, CMS masked), `totalQty`, waitlist count |
 | POST | `/` | instructor | `name, tag, category, totalQty, clearance, specs`. The lab is taken from the token user, never from the body |
-| PUT | `/:id` | instructor (own lab) | Cannot drop `totalQty` below units on loan (422) |
+| PUT | `/:id` | instructor (own lab) | Cannot drop `totalQty` below the units booked at the same time (422). Adding units promotes waiting students (`meta.promotedFromWaitlist`) |
 | PATCH | `/:id/maintenance` | instructor (own lab) | `{ "maintenance": true \| false }`. Ending maintenance auto-promotes waitlists |
 | DELETE | `/:id` | instructor (own lab) | 204 · 409 if it has active bookings |
 | GET | `/:id/image?v=<version>` | any | The product photo (`Cache-Control: immutable`). 404 when there is none. Items expose `imageUrl` (or `null`) |
@@ -87,7 +87,7 @@ The user is re-loaded from MongoDB on each request, so role or lab changes take 
 | Method | Path | Role | Notes |
 | :-- | :-- | :-- | :-- |
 | GET | `/?status=&cms=&date=` | any | Scoped: a student sees their own, an instructor their lab's, the superadmin all |
-| GET | `/check?equipmentId&date&startTime&endTime` | student | Live evaluation `{ available, code, reason, durationMinutes, conflict, suggestion, requiresApproval, waitlistable }` |
+| GET | `/check?equipmentId&date&startTime&endTime` | student | Live evaluation `{ available, code, reason, durationMinutes, unitsFree, totalQty, conflict, suggestion, requiresApproval, waitlistable }` |
 | GET | `/:id` | owner · lab instructor · superadmin | Digital pass data |
 | POST | `/` | student | `equipmentId, studentName, cmsId, email, department, purpose, supervisor, date, startTime, endTime, compliance: true` → 201. Status is `PENDING` for FYP/Research equipment and `CONFIRMED` otherwise |
 | PATCH | `/:id/cancel` | owner | PENDING/CONFIRMED → CANCELLED, unit released, waitlist promoted (`meta.promotedFromWaitlist`) |
@@ -118,7 +118,7 @@ The user is re-loaded from MongoDB on each request, so role or lab changes take 
 | Method | Path | Role | Notes |
 | :-- | :-- | :-- | :-- |
 | GET | `/?status=` | any | Scoped like reservations. Each `WAITING` entry has a live `position` |
-| POST | `/` | student | Same body as a booking. Allowed only when the slot is blocked (`SLOT_CONFLICT` or `NO_UNITS`). A free slot gives 409 `SLOT_AVAILABLE`; rule violations give 422; more than 3 waits gives 409 `WAITLIST_LIMIT` |
+| POST | `/` | student | Same body as a booking. Allowed only when the slot is blocked (`SLOT_CONFLICT`: every unit is taken). A free slot gives 409 `SLOT_AVAILABLE`; rule violations give 422; more than 3 waits gives 409 `WAITLIST_LIMIT` |
 | DELETE | `/:id` | owner | 204, entry marked `LEFT` |
 
 ## Analytics — `/api/analytics/summary`

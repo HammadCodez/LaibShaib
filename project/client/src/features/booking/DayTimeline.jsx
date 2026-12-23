@@ -1,8 +1,9 @@
 import { toMinutes } from '../../utils/format.js';
 
 /**
- * Horizontal day timeline for one equipment item: lab opening hours, taken windows and
- * (optionally) the student's proposed window, coloured red when it overlaps a taken one.
+ * Horizontal day timeline for one equipment item. Bar height shows how many units are in use
+ * at that time; a full-height red bar means every unit is taken. The student's own bookings run along
+ * the bottom edge, and the proposed window gets a dashed outline when it cannot be booked.
  */
 export function DayTimeline({ schedule, selection, loading }) {
   if (!schedule) return <div className="timeline timeline--loading" aria-hidden="true" />;
@@ -11,37 +12,41 @@ export function DayTimeline({ schedule, selection, loading }) {
   const span = close - open;
   const pos = (m) => `${((Math.min(Math.max(m, open), close) - open) / span) * 100}%`;
   const width = (s, e) => `${((Math.min(e, close) - Math.max(s, open)) / span) * 100}%`;
+  const place = (x) => ({ left: pos(toMinutes(x.startTime)), width: width(toMinutes(x.startTime), toMinutes(x.endTime)) });
+
+  const { totalQty } = schedule;
+  const busy = schedule.bands.filter((b) => b.used > 0);
+  const mine = schedule.slots.filter((s) => s.mine);
 
   const selS = toMinutes(selection?.startTime);
   const selE = toMinutes(selection?.endTime);
   const hasSel = selS !== null && selE !== null && selE > selS;
-  const clashes = hasSel && schedule.slots.some((b) => selS < toMinutes(b.endTime) && selE > toMinutes(b.startTime));
+  const touches = (x) => selS < toMinutes(x.endTime) && selE > toMinutes(x.startTime);
+  const clashes = hasSel && (busy.some((b) => b.free === 0 && touches(b)) || mine.some(touches));
 
   const ticks = [];
   for (let m = Math.ceil(open / 60) * 60; m <= close; m += 60) ticks.push(m);
 
-  const summary = schedule.slots.length
-    ? `Taken: ${schedule.slots.map((s) => `${s.startTime} to ${s.endTime}`).join(', ')}.`
-    : 'No bookings yet on this day.';
+  const summary = busy.length
+    ? busy.map((b) => `${b.startTime} to ${b.endTime}: ${b.free} of ${totalQty} units free`).join('. ')
+    : `All ${totalQty} units are free all day`;
 
   return (
     <figure className={`timeline ${loading ? 'is-loading' : ''}`}>
-      <figcaption className="sr-only">Day schedule {schedule.openTime} to {schedule.closeTime}. {summary}</figcaption>
+      <figcaption className="sr-only">Day schedule {schedule.openTime} to {schedule.closeTime}. {summary}.</figcaption>
       <div className="timeline__track" aria-hidden="true">
-        {schedule.slots.map((s) => (
+        {busy.map((b) => (
           <span
-            key={`${s.startTime}-${s.endTime}`}
-            className={`timeline__slot ${s.mine ? 'is-mine' : ''} ${s.status === 'PENDING' ? 'is-pending' : ''}`}
-            style={{ left: pos(toMinutes(s.startTime)), width: width(toMinutes(s.startTime), toMinutes(s.endTime)) }}
-            title={`${s.startTime}–${s.endTime} · ${s.mine ? 'your booking' : `CMS ${s.cmsMasked}`}${s.status === 'PENDING' ? ' · awaiting approval' : ''}`}
+            key={b.startTime}
+            className={`timeline__band ${b.free === 0 ? 'is-full' : ''}`}
+            style={{ ...place(b), height: `${Math.min(100, (b.used / totalQty) * 100)}%` }}
+            title={`${b.startTime}–${b.endTime} · ${b.used} of ${totalQty} units in use`}
           />
         ))}
-        {hasSel && (
-          <span
-            className={`timeline__sel ${clashes ? 'is-clash' : ''}`}
-            style={{ left: pos(selS), width: width(selS, selE) }}
-          />
-        )}
+        {hasSel && <span className={`timeline__sel ${clashes ? 'is-clash' : ''}`} style={{ left: pos(selS), width: width(selS, selE) }} />}
+        {mine.map((s) => (
+          <span key={`${s.startTime}-${s.endTime}`} className="timeline__mine" style={place(s)} title={`${s.startTime}–${s.endTime} · your booking`} />
+        ))}
       </div>
       <div className="timeline__ticks" aria-hidden="true">
         {ticks.map((m) => (
@@ -49,9 +54,9 @@ export function DayTimeline({ schedule, selection, loading }) {
         ))}
       </div>
       <ul className="timeline__legend" aria-hidden="true">
-        <li><span className="sw sw--taken" /> Taken</li>
-        <li><span className="sw sw--pending" /> Awaiting approval</li>
-        <li><span className="sw sw--mine" /> Yours</li>
+        <li><span className="sw sw--taken" /> Some units in use</li>
+        <li><span className="sw sw--full" /> Fully booked</li>
+        {mine.length > 0 && <li><span className="sw sw--mine" /> Yours</li>}
         {hasSel && <li><span className={`sw ${clashes ? 'sw--clash' : 'sw--sel'}`} /> Your request</li>}
       </ul>
     </figure>

@@ -13,7 +13,8 @@ const TAG = {
   basys: 'NUST-SEECS-EQ-002', // LAB-01, Open
   jetson: 'NUST-SEECS-EQ-003', // LAB-03, FYP/Research
   ultimaker: 'NUST-SEECS-EQ-005', // LAB-04, Maintenance
-  saleae: 'NUST-SEECS-EQ-006', // LAB-01, Open, seed booking tomorrow 09:00–11:00 (CMS 489211)
+  saleae: 'NUST-SEECS-EQ-006', // LAB-01, Open, 2 units, both booked tomorrow 09:00–11:00
+  keysight: 'NUST-SEECS-EQ-004', // LAB-02, Open, 2 units, both booked tomorrow 14:00–16:00, Daniyal waiting
 };
 
 describe('Catalogue search and scoped equipment management', () => {
@@ -77,7 +78,7 @@ describe('Catalogue search and scoped equipment management', () => {
     const put = await api().put(`/api/equipment/${basys._id}`).set(auth(t)).send({ name: 'Digilent Basys 3 FPGA Board', totalQty: 10 });
     assert.equal(put.status, 200);
     assert.equal(put.body.data.name, 'Digilent Basys 3 FPGA Board');
-    assert.equal(put.body.data.availableQty, 7, 'keeps the 3 units on loan');
+    assert.equal(put.body.data.totalQty, 10);
 
     const on = await api().patch(`/api/equipment/${basys._id}/maintenance`).set(auth(t)).send({ maintenance: true });
     assert.equal(on.body.data.status, 'Maintenance');
@@ -94,7 +95,7 @@ describe('Catalogue search and scoped equipment management', () => {
 });
 
 describe('Reservations: rules carried from A1/A2', () => {
-  test('successful booking (201) reduces available units', async () => {
+  test('successful booking (201) uses a unit in that window only, not today', async () => {
     const t = await tokenFor('student');
     const saleae = await equipmentByTag(TAG.saleae, t);
     const date = await daysAhead(3);
@@ -104,10 +105,15 @@ describe('Reservations: rules carried from A1/A2', () => {
     assert.equal(res.body.data.durationMinutes, 120);
     assert.match(res.body.data.ref, /^PASS-\d{4}-501399-\d{2}$/);
     const after = await equipmentByTag(TAG.saleae, t);
-    assert.equal(after.availableQty, saleae.availableQty - 1);
+    assert.equal(after.availableQty, saleae.availableQty, 'a booking in 3 days does not make a unit busy now');
+    const ayesha = await tokenFor('student2');
+    const window = { equipmentId: saleae._id, date, startTime: '13:00', endTime: '15:00' };
+    const check = await api().get('/api/reservations/check').query(window).set(auth(ayesha));
+    assert.equal(check.body.data.available, true);
+    assert.equal(check.body.data.unitsFree, 1);
   });
 
-  test('overlap is a 409 with the masked CMS and the earliest free window', async () => {
+  test('a full slot is a 409 with the masked CMS and the earliest free window', async () => {
     const t = await tokenFor('student');
     const saleae = await equipmentByTag(TAG.saleae, t);
     const tomorrow = await daysAhead(1);
@@ -203,14 +209,16 @@ describe('Reservations: rules carried from A1/A2', () => {
     assert.equal(ret.body.data.equipment.status, 'Maintenance');
   });
 
-  test('race safety: two simultaneous overlapping bookings → exactly one 201 and one 409', async () => {
+  test('race safety: two students booking the last unit at once → exactly one 201 and one 409', async () => {
     const hammad = await tokenFor('student');
     const ayesha = await tokenFor('student2');
-    const basys = await equipmentByTag(TAG.basys, hammad);
+    const saleae = await equipmentByTag(TAG.saleae, hammad);
     const d = await daysAhead(4);
+    const first = await api().post('/api/reservations').set(auth(await tokenFor('student3'))).send(bookingBody(saleae._id, d, '10:00', '13:00', DANIYAL));
+    assert.equal(first.status, 201);
     const [a, b] = await Promise.all([
-      api().post('/api/reservations').set(auth(hammad)).send(bookingBody(basys._id, d, '10:00', '12:00')),
-      api().post('/api/reservations').set(auth(ayesha)).send(bookingBody(basys._id, d, '11:00', '13:00', AYESHA)),
+      api().post('/api/reservations').set(auth(hammad)).send(bookingBody(saleae._id, d, '10:00', '12:00')),
+      api().post('/api/reservations').set(auth(ayesha)).send(bookingBody(saleae._id, d, '11:00', '13:00', AYESHA)),
     ]);
     assert.deepEqual([a.status, b.status].sort(), [201, 409]);
   });
@@ -241,19 +249,21 @@ describe('NEW: approval workflow for FYP/Research equipment', () => {
     assert.equal(twice.status, 409);
   });
 
-  test('rejecting needs a reason (422) and releases the unit (200)', async () => {
+  test('rejecting needs a reason (422) and frees the unit for that window (200)', async () => {
     const zeeshan = await tokenFor('instructorLab3');
     const pending = (await api().get('/api/reservations').query({ status: 'PENDING' }).set(auth(zeeshan))).body.data[0];
     const noReason = await api().patch(`/api/reservations/${pending._id}/reject`).set(auth(zeeshan)).send({});
     assert.equal(noReason.status, 422);
 
-    const before = await equipmentByTag(TAG.jetson, zeeshan);
+    const jetson = await equipmentByTag(TAG.jetson, zeeshan);
+    const window = { equipmentId: jetson._id, date: pending.date, startTime: '14:00', endTime: '16:00' };
+    const unitsFree = async () => (await api().get('/api/reservations/check').query(window).set(auth(await tokenFor('student2')))).body.data.unitsFree;
+    assert.equal(await unitsFree(), 3);
     const res = await api().patch(`/api/reservations/${pending._id}/reject`).set(auth(zeeshan)).send({ reason: 'Kits are booked for a department demo.' });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.status, 'REJECTED');
     assert.equal(res.body.data.decision.reason, 'Kits are booked for a department demo.');
-    const after = await equipmentByTag(TAG.jetson, zeeshan);
-    assert.equal(after.availableQty, before.availableQty + 1);
+    assert.equal(await unitsFree(), 4);
   });
 });
 
@@ -261,22 +271,24 @@ describe('NEW: waitlist with automatic promotion', () => {
   test('cannot wait for a free slot (409); can join a taken one; cancellation promotes the waiter', async () => {
     const daniyal = await tokenFor('student3');
     const hammad = await tokenFor('student');
-    const basys = await equipmentByTag(TAG.basys, hammad);
+    const saleae = await equipmentByTag(TAG.saleae, hammad); // 2 units
     const d = await daysAhead(5);
 
-    const free = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(basys._id, d, '10:00', '12:00', DANIYAL));
+    const free = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(saleae._id, d, '10:00', '12:00', DANIYAL));
     assert.equal(free.status, 409);
     assert.equal(free.body.error.code, 'SLOT_AVAILABLE');
 
-    const mine = await api().post('/api/reservations').set(auth(hammad)).send(bookingBody(basys._id, d, '10:00', '12:00'));
+    const mine = await api().post('/api/reservations').set(auth(hammad)).send(bookingBody(saleae._id, d, '10:00', '12:00'));
     assert.equal(mine.status, 201);
+    const second = await api().post('/api/reservations').set(auth(await tokenFor('student2'))).send(bookingBody(saleae._id, d, '10:00', '12:00', AYESHA));
+    assert.equal(second.status, 201);
 
-    const join = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(basys._id, d, '11:00', '13:00', DANIYAL));
+    const join = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(saleae._id, d, '11:00', '13:00', DANIYAL));
     assert.equal(join.status, 201);
     assert.equal(join.body.data.status, 'WAITING');
     assert.equal(join.body.data.position, 1);
 
-    const dup = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(basys._id, d, '11:00', '13:00', DANIYAL));
+    const dup = await api().post('/api/waitlist').set(auth(daniyal)).send(bookingBody(saleae._id, d, '11:00', '13:00', DANIYAL));
     assert.equal(dup.status, 409);
 
     const cancel = await api().patch(`/api/reservations/${mine.body.data._id}/cancel`).set(auth(hammad));

@@ -20,7 +20,7 @@ import { RESERVATION_STATUSES } from '../models/constants.js';
 import { authenticate, requireRole, instructorLabId } from '../middleware/auth.js';
 import { validateBookingBody, validateReturnBody, check } from '../services/validators.js';
 import {
-  inTransaction, bookInSession, evaluateSlot, loadEquipmentForBooking, releaseUnit, promoteWaitlist,
+  inTransaction, bookInSession, evaluateSlot, loadEquipmentForBooking, promoteWaitlist,
 } from '../services/scheduling.js';
 import { objectId, str } from '../utils/input.js';
 import { isRealDate } from '../utils/time.js';
@@ -94,7 +94,7 @@ router.get('/check', requireRole('student'), async (req, res) => {
   const input = check(req.query).date('date').time('startTime').time('endTime').done();
   const equipment = await loadEquipmentForBooking(objectId(req.query.equipmentId, 'Equipment'));
   if (!equipment) throw ApiError.notFound('Equipment');
-  res.json({ ok: true, data: await evaluateSlot(equipment, input) });
+  res.json({ ok: true, data: await evaluateSlot(equipment, input, { userId: req.user._id }) });
 });
 
 router.get('/:id', async (req, res) => {
@@ -119,7 +119,6 @@ router.patch('/:id/cancel', async (req, res) => {
     requireStatus(found, ['PENDING', 'CONFIRMED'], 'cancelled');
     found.status = 'CANCELLED';
     await found.save({ session });
-    await releaseUnit(found.equipment, session);
     return promoteWaitlist(found.equipment, found.date, session);
   });
   await respond(res, req.params.id, 200, { promotedFromWaitlist: promoted.length });
@@ -147,7 +146,6 @@ router.patch('/:id/reject', requireRole('instructor'), async (req, res) => {
     found.status = 'REJECTED';
     found.decision = { by: req.user._id, at: new Date(), reason };
     await found.save({ session });
-    await releaseUnit(found.equipment, session);
     return promoteWaitlist(found.equipment, found.date, session);
   });
   await respond(res, req.params.id, 200, { promotedFromWaitlist: promoted.length });
@@ -178,10 +176,9 @@ router.patch('/:id/return', requireRole('instructor'), async (req, res) => {
     await doc.save({ session });
     if (input.condition === 'Damaged') {
       // A damaged return takes the whole asset out of service (A2 rule).
-      await Equipment.updateOne({ _id: doc.equipment }, { $set: { status: 'Maintenance', availableQty: 0 }, $inc: { bookingSeq: 1 } }, { session });
+      await Equipment.updateOne({ _id: doc.equipment }, { $set: { status: 'Maintenance' }, $inc: { bookingSeq: 1 } }, { session });
       return [];
     }
-    await releaseUnit(doc.equipment, session);
     return promoteWaitlist(doc.equipment, doc.date, session);
   });
   await respond(res, found._id, 200, { promotedFromWaitlist: promoted.length });

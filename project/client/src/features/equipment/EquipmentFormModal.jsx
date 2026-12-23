@@ -106,7 +106,7 @@ export function EquipmentFormModal({ open, item, labName, onClose, onSaved }) {
           <Field label="Asset tag" required error={fe.tag} hint="Format NUST-SEECS-EQ-009">
             <input className="input mono" value={form.tag} onChange={set('tag')} pattern="^NUST-[A-Z]+-EQ-[0-9]{3}$" maxLength={30} />
           </Field>
-          <Field label="Total units" required error={fe.totalQty} hint={item ? `${item.totalQty - item.availableQty} unit(s) currently booked` : '1 to 50'}>
+          <Field label="Total units" required error={fe.totalQty} hint={item ? 'Cannot go below the units already booked at one time' : '1 to 50'}>
             <input type="number" className="input" value={form.totalQty} onChange={set('totalQty')} min={1} max={50} step={1} />
           </Field>
         </div>

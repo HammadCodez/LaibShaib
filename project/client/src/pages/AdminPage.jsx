@@ -72,13 +72,13 @@ function LabsPanel() {
               <h3>{l.name}</h3>
               <p className="muted small">{l.room}</p>
               <p className="small">{l.school}</p>
-              <div className="lab-card__util" aria-label={`Utilisation ${l.utilization}%`}>
+              <div className="lab-card__util" aria-label={`Peak use today ${l.utilization}%`}>
                 <div className="units__bar"><span style={{ width: `${l.utilization}%` }} /></div>
-                <span className="small"><strong>{l.utilization}%</strong> utilised</span>
+                <span className="small"><strong>{l.utilization}%</strong> peak use today</span>
               </div>
               <dl className="lab-card__facts">
                 <div><dt>Assets</dt><dd>{l.assetCount}</dd></div>
-                <div><dt>Units</dt><dd>{l.freeUnits}/{l.totalUnits} free</dd></div>
+                <div><dt>Units</dt><dd>{l.freeUnits}/{l.totalUnits} free now</dd></div>
                 <div><dt>Capacity</dt><dd>{l.capacity}</dd></div>
               </dl>
               <p className="lab-card__staff">

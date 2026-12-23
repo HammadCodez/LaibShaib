@@ -343,7 +343,7 @@ function InventoryPanel({ lab, onChange }) {
           <table className="table">
             <caption className="sr-only">Equipment in {lab.name}</caption>
             <thead>
-              <tr><th scope="col">Asset</th><th scope="col">Category</th><th scope="col">Units free</th><th scope="col">Status</th><th scope="col">Clearance</th><th scope="col" className="ta-right">Actions</th></tr>
+              <tr><th scope="col">Asset</th><th scope="col">Category</th><th scope="col">Free now</th><th scope="col">Status</th><th scope="col">Clearance</th><th scope="col" className="ta-right">Actions</th></tr>
             </thead>
             <tbody>
               {list.data.items.map((it) => (

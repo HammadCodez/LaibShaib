@@ -31,8 +31,8 @@ export function EquipmentCard({ item, onReserve, onSchedule }) {
       </div>
 
       <footer className="eq-card__foot">
-        <div className="units" aria-label={`${free} of ${item.totalQty} units free`}>
-          <span className="units__text"><strong>{free}</strong> of {item.totalQty} free</span>
+        <div className="units" aria-label={`${free} of ${item.totalQty} units free right now`}>
+          <span className="units__text"><strong>{free}</strong> of {item.totalQty} free now</span>
           <div className="units__bar"><span style={{ width: `${pct}%` }} className={pct === 0 ? 'is-empty' : pct < 40 ? 'is-low' : ''} /></div>
         </div>
         {onReserve && (

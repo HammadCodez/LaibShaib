@@ -58,7 +58,7 @@ export default function CataloguePage() {
         <KpiCard icon={Boxes} label="Equipment fleet" value={kpis?.totalEquipment ?? '—'} sub={kpis ? `Across ${kpis.labs} labs` : ' '} />
         <KpiCard icon={CircleCheck} tone="success" label="Units free now" value={kpis?.availableUnits ?? '—'} sub={kpis ? `of ${kpis.totalUnits} total units` : ' '} />
         <KpiCard icon={CalendarClock} tone="info" label="Active bookings" value={kpis?.activeBookings ?? '—'} sub="Pending, confirmed or in lab" />
-        <KpiCard icon={Gauge} tone="accent" label="Fleet utilisation" value={kpis ? `${kpis.utilization}%` : '—'} sub={kpis ? `${kpis.maintenance} under maintenance` : ' '} />
+        <KpiCard icon={Gauge} tone="accent" label="Peak use today" value={kpis ? `${kpis.utilization}%` : '—'} sub={kpis ? `${kpis.peakUnits} of ${kpis.totalUnits} units at the busiest time` : ' '} />
       </section>
 
       <section className="panel filters" aria-label="Search and filters">

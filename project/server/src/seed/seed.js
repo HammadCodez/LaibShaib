@@ -28,21 +28,21 @@ const USERS = [
 ];
 
 const EQUIPMENT = [
-  { key: 'rigol', tag: 'NUST-SEECS-EQ-001', name: 'Rigol DS1054Z 4-Ch Digital Storage Oscilloscope', category: 'Oscilloscopes', lab: 'LAB-02', totalQty: 6, availableQty: 4, status: 'Available', clearance: 'Open',
+  { key: 'rigol', tag: 'NUST-SEECS-EQ-001', name: 'Rigol DS1054Z 4-Ch Digital Storage Oscilloscope', category: 'Oscilloscopes', lab: 'LAB-02', totalQty: 6, status: 'Available', clearance: 'Open',
     specs: '50 MHz Bandwidth, 4 Analog Channels, 1 GSa/s Real-time Sample Rate, 24 Mpts Memory Depth with 4x 10:1 passive probes included.' },
-  { key: 'basys', tag: 'NUST-SEECS-EQ-002', name: 'Xilinx Basys 3 Artix-7 FPGA Trainer Board', category: 'FPGA Boards', lab: 'LAB-01', totalQty: 8, availableQty: 5, status: 'Available', clearance: 'Open',
+  { key: 'basys', tag: 'NUST-SEECS-EQ-002', name: 'Xilinx Basys 3 Artix-7 FPGA Trainer Board', category: 'FPGA Boards', lab: 'LAB-01', totalQty: 8, status: 'Available', clearance: 'Open',
     specs: 'Artix-7 XC7A35T-1CPG236C, 33,280 Logic Cells, 16 User Switches, 16 LEDs, 4-digit 7-segment display, USB-JTAG onboard.' },
-  { key: 'jetson', tag: 'NUST-SEECS-EQ-003', name: 'NVIDIA Jetson Orin Nano AI Development Kit (8GB)', category: 'AI & Robotics', lab: 'LAB-03', totalQty: 4, availableQty: 2, status: 'Available', clearance: 'FYP/Research',
+  { key: 'jetson', tag: 'NUST-SEECS-EQ-003', name: 'NVIDIA Jetson Orin Nano AI Development Kit (8GB)', category: 'AI & Robotics', lab: 'LAB-03', totalQty: 4, status: 'Available', clearance: 'FYP/Research',
     specs: '40 TOPS AI compute, 6-core ARM Cortex-A78AE v8.2, 1024-core NVIDIA Ampere GPU with 32 Tensor Cores, pre-flashed JetPack 6.0.' },
-  { key: 'keysight', tag: 'NUST-SEECS-EQ-004', name: 'Keysight 33220A 20MHz Arbitrary Waveform Generator', category: 'Signal Generators', lab: 'LAB-02', totalQty: 3, availableQty: 3, status: 'Available', clearance: 'Open',
+  { key: 'keysight', tag: 'NUST-SEECS-EQ-004', name: 'Keysight 33220A 20MHz Arbitrary Waveform Generator', category: 'Signal Generators', lab: 'LAB-02', totalQty: 2, status: 'Available', clearance: 'Open',
     specs: '20 MHz Sine & Square waveforms, Ramp, Triangle, Noise, 14-bit 50 MSa/s 64 k-point Arbitrary Waveforms, USB & GPIB interfaces.' },
-  { key: 'ultimaker', tag: 'NUST-SEECS-EQ-005', name: 'Ultimaker S3 Dual-Extrusion 3D Rapid Printer', category: '3D Printers', lab: 'LAB-04', totalQty: 2, availableQty: 0, status: 'Maintenance', clearance: 'FYP/Research',
+  { key: 'ultimaker', tag: 'NUST-SEECS-EQ-005', name: 'Ultimaker S3 Dual-Extrusion 3D Rapid Printer', category: '3D Printers', lab: 'LAB-04', totalQty: 2, status: 'Maintenance', clearance: 'FYP/Research',
     specs: 'Dual print heads, 230 x 190 x 200 mm build volume, PLA/Tough PLA/ABS compatible, undergoing heated-bed recalibration.' },
-  { key: 'saleae', tag: 'NUST-SEECS-EQ-006', name: 'Saleae Logic Pro 16 USB Logic Analyzer', category: 'Logic Analyzers', lab: 'LAB-01', totalQty: 4, availableQty: 3, status: 'Available', clearance: 'Open',
+  { key: 'saleae', tag: 'NUST-SEECS-EQ-006', name: 'Saleae Logic Pro 16 USB Logic Analyzer', category: 'Logic Analyzers', lab: 'LAB-01', totalQty: 2, status: 'Available', clearance: 'Open',
     specs: '16 digital/analog channels, 500 MS/s digital sampling, 50 MS/s analog, supports SPI, I2C, CAN, UART, USB packet decode.' },
-  { key: 'rpi', tag: 'NUST-SEECS-EQ-007', name: 'Raspberry Pi 5 (8GB) Edge IoT Sensor Cluster', category: 'AI & Robotics', lab: 'LAB-01', totalQty: 5, availableQty: 3, status: 'Available', clearance: 'Open',
+  { key: 'rpi', tag: 'NUST-SEECS-EQ-007', name: 'Raspberry Pi 5 (8GB) Edge IoT Sensor Cluster', category: 'AI & Robotics', lab: 'LAB-01', totalQty: 5, status: 'Available', clearance: 'Open',
     specs: 'Quad-core ARM Cortex-A76 @ 2.4GHz, 8GB LPDDR4X, PCIe 2.0 interface, dual 4K HDMI, equipped with BME680 environmental sensor shield.' },
-  { key: 'quest', tag: 'NUST-SEECS-EQ-008', name: 'Meta Quest 3 VR Development Headset with Spatial Anchors', category: 'AI & Robotics', lab: 'LAB-03', totalQty: 3, availableQty: 1, status: 'Available', clearance: 'FYP/Research',
+  { key: 'quest', tag: 'NUST-SEECS-EQ-008', name: 'Meta Quest 3 VR Development Headset with Spatial Anchors', category: 'AI & Robotics', lab: 'LAB-03', totalQty: 3, status: 'Available', clearance: 'FYP/Research',
     specs: 'Snapdragon XR2 Gen 2, 4K+ Infinite Display, Full-color passthrough cameras for MR robotics teleoperation, Touch Plus controllers.' },
 ];
 
@@ -65,6 +65,10 @@ function reservationRows() {
     // New in A3: an FYP/Research booking waiting for the AI & Robotics instructor's decision
     ['hammad', 'jetson', 1, '14:00', '16:00', 'PENDING', PURPOSE.fyp, 'Dr. Adeel / Engr. Usama', { requiresApproval: true }],
     ['ayesha', 'quest', 2, '10:00', '12:00', 'CONFIRMED', PURPOSE.research, 'Dr. Rizwan', { requiresApproval: true, approved: 'zeeshan' }],
+    // Two units, both booked: the Saleae tomorrow 09:00–11:00 and the Keysight tomorrow 14:00–16:00 are full
+    ['ayesha', 'saleae', 1, '09:00', '11:00', 'CONFIRMED', PURPOSE.course, 'Dr. Rizwan'],
+    ['ayesha', 'keysight', 1, '14:00', '16:00', 'CONFIRMED', PURPOSE.fyp, 'Dr. Rizwan'],
+    ['hammad', 'keysight', 1, '14:00', '16:00', 'CONFIRMED', PURPOSE.course, 'Dr. Adeel / Engr. Usama'],
     // History (returned / cancelled / rejected) across the last week
     ['hammad', 'saleae', -1, '09:00', '11:00', 'RETURNED', PURPOSE.course, 'Dr. Adeel / Engr. Usama', { condition: 'Pristine' }],
     ['ayesha', 'rigol', -1, '10:00', '13:00', 'RETURNED', PURPOSE.fyp, 'Dr. Rizwan', { condition: 'Minor', notes: 'One probe ground clip loose.' }],
@@ -130,13 +134,12 @@ export async function seedDemo() {
   await Reservation.insertMany(docs, { timestamps: false });
   await Counter.create({ _id: 'reservation', seq: docs.length });
 
-  // New in A3: Daniyal is queued behind Ayesha's Rigol booking today.
-  const ayeshaRigol = docs[1];
+  // Daniyal is queued for the Keysight tomorrow, when both units are taken.
   const d = userByKey.daniyal;
   await WaitlistEntry.create({
-    equipment: eqByKey.rigol._id, lab: eqByKey.rigol.lab, user: d._id,
+    equipment: eqByKey.keysight._id, lab: eqByKey.keysight.lab, user: d._id,
     studentName: d.name, cmsId: d.cmsId, email: d.email, department: d.department,
-    purpose: PURPOSE.course, supervisor: 'Dr. Zafar', date: ayeshaRigol.date, startTime: '14:00', endTime: '16:00',
+    purpose: PURPOSE.course, supervisor: 'Dr. Zafar', date: addDays(today, 1), startTime: '14:00', endTime: '16:00',
   });
 
   return { labs: labs.length, users: users.length, equipment: equipment.length, reservations: docs.length, waitlist: 1 };

@@ -8,6 +8,7 @@ import { Router } from 'express';
 import { Reservation, Equipment, Lab, WaitlistEntry } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { addDays, nowInLabZone } from '../utils/time.js';
+import { summariseUnits, withAvailability } from '../services/availability.js';
 
 const router = Router();
 router.use(authenticate, requireRole('superadmin', 'instructor'));
@@ -22,7 +23,7 @@ router.get('/summary', async (req, res) => {
   const trendTo = addDays(today, 7);
 
   const [
-    statusRows, hourRows, topRows, conditionRows, trendRows, labRows, stockRows, labs, waiting, decisionRows,
+    statusRows, hourRows, topRows, conditionRows, trendRows, labRows, stock, labs, waiting, decisionRows,
   ] = await Promise.all([
     Reservation.aggregate([{ $match: labMatch }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Reservation.aggregate([
@@ -47,17 +48,7 @@ router.get('/summary', async (req, res) => {
       { $match: { ...labMatch, status: { $in: COUNTED } } },
       { $group: { _id: '$lab', bookings: { $sum: 1 }, minutes: { $sum: '$durationMinutes' } } },
     ]),
-    Equipment.aggregate([
-      { $match: labMatch },
-      {
-        $group: {
-          _id: '$lab',
-          totalUnits: { $sum: '$totalQty' },
-          freeUnits: { $sum: { $cond: [{ $eq: ['$status', 'Available'] }, '$availableQty', 0] } },
-          maintenanceUnits: { $sum: { $cond: [{ $eq: ['$status', 'Maintenance'] }, '$totalQty', 0] } },
-        },
-      },
-    ]),
+    Equipment.find(labMatch).select('lab totalQty status').lean().then((rows) => withAvailability(rows)),
     Lab.find(scoped ? { _id: req.user.lab._id } : {}).sort({ code: 1 }).lean(),
     WaitlistEntry.countDocuments({ ...labMatch, status: 'WAITING' }),
     Reservation.aggregate([
@@ -73,16 +64,14 @@ router.get('/summary', async (req, res) => {
   const bookedMinutes = labRows.reduce((sum, r) => sum + r.minutes, 0);
   const counted = labRows.reduce((sum, r) => sum + r.bookings, 0);
 
-  const stockByLab = new Map(stockRows.map((r) => [String(r._id), r]));
   const useByLab = new Map(labRows.map((r) => [String(r._id), r]));
   const labUtilization = labs.map((lab) => {
-    const s = stockByLab.get(String(lab._id)) ?? { totalUnits: 0, freeUnits: 0, maintenanceUnits: 0 };
+    const s = summariseUnits(stock.filter((item) => String(item.lab) === String(lab._id)));
     const u = useByLab.get(String(lab._id)) ?? { bookings: 0, minutes: 0 };
-    const unitsOut = Math.max(0, s.totalUnits - s.freeUnits - s.maintenanceUnits);
     return {
       labId: lab._id, code: lab.code, name: lab.name, room: lab.room,
-      totalUnits: s.totalUnits, unitsOut, maintenanceUnits: s.maintenanceUnits,
-      utilization: s.totalUnits ? Math.round((unitsOut / s.totalUnits) * 100) : 0,
+      totalUnits: s.totalUnits, peakUnits: s.peakUnits, maintenanceUnits: s.maintenanceUnits,
+      utilization: s.utilization,
       bookings: u.bookings, bookedHours: Math.round((u.minutes / 60) * 10) / 10,
     };
   });
