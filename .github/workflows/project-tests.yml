@@ -1,0 +1,31 @@
+name: Project tests
+
+on:
+  push:
+    paths: ['project/**', '.github/workflows/project-tests.yml']
+  pull_request:
+    paths: ['project/**']
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: project/server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: project/server/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  website-build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: project/client } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: project/client/package-lock.json }
+      - run: npm ci
+      - run: npm run build
