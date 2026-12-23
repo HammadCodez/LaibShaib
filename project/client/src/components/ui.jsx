@@ -30,7 +30,7 @@ export function IconButton({ label, icon: Icon, className = '', ...rest }) {
 
 const STATUS_TONE = {
   Available: 'success', Reserved: 'info', Maintenance: 'warning',
-  PENDING: 'warning', CONFIRMED: 'info', 'IN-LAB': 'accent', RETURNED: 'success', CANCELLED: 'neutral', REJECTED: 'danger',
+  PENDING: 'warning', CONFIRMED: 'info', 'IN-LAB': 'accent', RETURNED: 'success', CANCELLED: 'neutral', REJECTED: 'danger', NO_SHOW: 'danger',
   WAITING: 'warning', PROMOTED: 'success', LEFT: 'neutral', EXPIRED: 'neutral',
   Pristine: 'success', Minor: 'warning', Damaged: 'danger',
   Open: 'neutral', 'FYP/Research': 'violet',
@@ -42,7 +42,7 @@ export function Badge({ tone, children, dot = false }) {
 
 const STATUS_LABEL = {
   PENDING: 'Awaiting approval', CONFIRMED: 'Confirmed', 'IN-LAB': 'In lab', RETURNED: 'Returned', CANCELLED: 'Cancelled',
-  REJECTED: 'Rejected', WAITING: 'Waiting', PROMOTED: 'Promoted', LEFT: 'Left queue', EXPIRED: 'Expired',
+  REJECTED: 'Rejected', WAITING: 'Waiting', PROMOTED: 'Promoted', LEFT: 'Left queue', EXPIRED: 'Expired', NO_SHOW: 'Not collected',
 };
 
 export function StatusBadge({ status }) {

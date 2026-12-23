@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Building2, UserCog, Plus, Pencil, Trash2, Save, ArrowRightLeft, AlertTriangle } from 'lucide-react';
+import { BarChart3, Building2, FileSpreadsheet, Wrench, UserCog, Plus, Pencil, Trash2, Save, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { useResource } from '../hooks/useResource.js';
@@ -7,6 +7,8 @@ import {
   PageHeader, Tabs, LoadingState, ErrorState, EmptyState, Button, Field, Alert,
 } from '../components/ui.jsx';
 import { Modal, ConfirmDialog } from '../components/Modal.jsx';
+import { MaintenancePanel } from '../features/maintenance/MaintenancePanel.jsx';
+import { UsageReport } from '../features/reports/UsageReport.jsx';
 import { AnalyticsView } from '../features/analytics/AnalyticsView.jsx';
 import { SCHOOLS, initials, plural } from '../utils/format.js';
 
@@ -14,6 +16,8 @@ export default function AdminPage() {
   const [tab, setTab] = useState('analytics');
   const tabs = [
     { id: 'analytics', label: 'Campus analytics', icon: BarChart3 },
+    { id: 'reports', label: 'Usage report', icon: FileSpreadsheet },
+    { id: 'maintenance', label: 'Maintenance', icon: Wrench },
     { id: 'labs', label: 'Laboratories', icon: Building2 },
     { id: 'staff', label: 'Lab in-charges', icon: UserCog },
   ];
@@ -25,6 +29,8 @@ export default function AdminPage() {
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Command centre sections" />
       <section id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="tab-panel">
         {tab === 'analytics' && <AnalyticsView />}
+        {tab === 'reports' && <UsageReport />}
+        {tab === 'maintenance' && <MaintenancePanel />}
         {tab === 'labs' && <LabsPanel />}
         {tab === 'staff' && <StaffPanel />}
       </section>

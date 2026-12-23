@@ -64,6 +64,19 @@ export function addDays(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** "45 min", "3 h 20 min", "2 days" */
+export function duration(minutes) {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+  return `${Math.floor(minutes / 1440)} days`;
+}
+
+export function timeAgo(value) {
+  const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return 'Just now';
+  return minutes < 48 * 60 ? `${minutes < 60 ? duration(minutes) : `${Math.floor(minutes / 60)} h`} ago` : formatDateTime(value);
+}
+
 export const initials = (name = '') => name.replace(/^Engr\.\s*/, '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
 
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;

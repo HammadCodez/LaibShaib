@@ -7,6 +7,7 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { initials, MAX_SESSION_MINUTES } from '../utils/format.js';
+import { NotificationBell } from '../features/notifications/NotificationBell.jsx';
 import { ThemeToggle, ThemeSwitcher } from './ThemeControls.jsx';
 import logo from '../assets/logo.svg';
 import logoDark from '../assets/logo-dark.svg';
@@ -103,6 +104,7 @@ export function Layout() {
               </button>
             </div>
           </nav>
+          <NotificationBell />
         </div>
         </div>
       </header>
@@ -121,7 +123,8 @@ const RULES = [
   { icon: Hourglass, text: `Up to ${MAX_SESSION_MINUTES / 60} hours per session` },
   { icon: Timer, text: 'Book in 15-minute steps, within lab hours' },
   { icon: CalendarX2, text: 'Overlapping requests are blocked automatically' },
-  { icon: ClipboardCheck, text: 'Every return is inspected at the desk' },
+  { icon: Clock3, text: 'Collect within 30 minutes of your start time' },
+  { icon: ClipboardCheck, text: 'Late returns pause new bookings' },
 ];
 
 const CTA = {
@@ -197,7 +200,7 @@ function SiteFooter({ role, links }) {
         </div>
 
         <div className="footer__bottom">
-          <p>© 2026 LabShaib · CS344 Web Engineering, Assignment 3 · Muhammad Hammad Butt (CMS 501399), SE15B</p>
+          <p>© 2026 LabShaib · CS344 Web Engineering, Group Project · Muhammad Hammad Butt, Zainab Mobin, Haroon Abid</p>
           <ThemeSwitcher />
         </div>
       </div>

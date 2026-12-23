@@ -14,7 +14,7 @@ export function DayTimeline({ schedule, selection, loading }) {
   const width = (s, e) => `${((Math.min(e, close) - Math.max(s, open)) / span) * 100}%`;
   const place = (x) => ({ left: pos(toMinutes(x.startTime)), width: width(toMinutes(x.startTime), toMinutes(x.endTime)) });
 
-  const { totalQty } = schedule;
+  const { workingQty } = schedule;
   const busy = schedule.bands.filter((b) => b.used > 0);
   const mine = schedule.slots.filter((s) => s.mine);
 
@@ -28,8 +28,8 @@ export function DayTimeline({ schedule, selection, loading }) {
   for (let m = Math.ceil(open / 60) * 60; m <= close; m += 60) ticks.push(m);
 
   const summary = busy.length
-    ? busy.map((b) => `${b.startTime} to ${b.endTime}: ${b.free} of ${totalQty} units free`).join('. ')
-    : `All ${totalQty} units are free all day`;
+    ? busy.map((b) => `${b.startTime} to ${b.endTime}: ${b.free} of ${workingQty} units free`).join('. ')
+    : workingQty ? `All ${workingQty} units are free all day` : 'No working units';
 
   return (
     <figure className={`timeline ${loading ? 'is-loading' : ''}`}>
@@ -39,8 +39,8 @@ export function DayTimeline({ schedule, selection, loading }) {
           <span
             key={b.startTime}
             className={`timeline__band ${b.free === 0 ? 'is-full' : ''}`}
-            style={{ ...place(b), height: `${Math.min(100, (b.used / totalQty) * 100)}%` }}
-            title={`${b.startTime}–${b.endTime} · ${b.used} of ${totalQty} units in use`}
+            style={{ ...place(b), height: `${Math.min(100, workingQty ? (b.used / workingQty) * 100 : 100)}%` }}
+            title={`${b.startTime}–${b.endTime} · ${b.used} of ${workingQty} units in use`}
           />
         ))}
         {hasSel && <span className={`timeline__sel ${clashes ? 'is-clash' : ''}`} style={{ left: pos(selS), width: width(selS, selE) }} />}

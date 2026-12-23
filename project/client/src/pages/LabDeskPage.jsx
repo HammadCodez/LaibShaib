@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Inbox, ClipboardCheck, Boxes, ListOrdered, BarChart3, Plus, Check, X, LogIn, Undo2, Pencil, Wrench, Trash2, Search, CheckCircle2,
-  Hourglass, CalendarClock, Users,
+  Hourglass, CalendarClock, AlarmClock, FileSpreadsheet,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -13,8 +13,11 @@ import {
 import { Modal, ConfirmDialog } from '../components/Modal.jsx';
 import { EquipmentFormModal } from '../features/equipment/EquipmentFormModal.jsx';
 import { AnalyticsView } from '../features/analytics/AnalyticsView.jsx';
+import { MaintenancePanel } from '../features/maintenance/MaintenancePanel.jsx';
+import { ReportFaultModal } from '../features/maintenance/ReportFaultModal.jsx';
+import { UsageReport } from '../features/reports/UsageReport.jsx';
 import { EquipmentMedia } from '../features/equipment/EquipmentMedia.jsx';
-import { formatDate, formatDateTime, hours, labNow, show } from '../utils/format.js';
+import { duration, formatDate, formatDateTime, hours, labNow, show } from '../utils/format.js';
 
 export default function LabDeskPage() {
   const { user } = useAuth();
@@ -22,17 +25,20 @@ export default function LabDeskPage() {
   const lab = user.lab;
 
   const counts = useResource(async (signal) => {
-    const [pending, active, waiting] = await Promise.all([
+    const [pending, active, waiting, tickets] = await Promise.all([
       api.get('/reservations', { params: { status: 'PENDING' }, signal }),
       api.get('/reservations', { signal }),
       api.get('/waitlist', { params: { status: 'WAITING' }, signal }),
+      api.get('/maintenance', { params: { status: 'OPEN' }, signal }),
     ]);
     const today = labNow().date;
     return {
       pending: pending.data.length,
       today: active.data.filter((r) => r.date === today && ['CONFIRMED', 'IN-LAB'].includes(r.status)).length,
       inLab: active.data.filter((r) => r.status === 'IN-LAB').length,
+      overdue: active.data.filter((r) => r.overdueMinutes > 0).length,
       waiting: waiting.data.length,
+      tickets: tickets.data.length,
     };
   }, []);
   const refreshCounts = () => counts.reload({ quiet: true });
@@ -43,7 +49,9 @@ export default function LabDeskPage() {
     { id: 'desk', label: 'Check-in desk', icon: ClipboardCheck, count: c?.today },
     { id: 'inventory', label: 'Inventory', icon: Boxes },
     { id: 'waitlist', label: 'Waitlist', icon: ListOrdered, count: c?.waiting },
+    { id: 'maintenance', label: 'Maintenance', icon: Wrench, count: c?.tickets },
     { id: 'analytics', label: 'Lab analytics', icon: BarChart3 },
+    { id: 'reports', label: 'Reports', icon: FileSpreadsheet },
   ];
 
   return (
@@ -55,7 +63,7 @@ export default function LabDeskPage() {
       <section className="kpi-grid" aria-label="Today at a glance">
         <KpiCard icon={Hourglass} tone="warning" label="Awaiting your approval" value={c?.pending ?? '—'} sub="FYP/Research requests" />
         <KpiCard icon={CalendarClock} tone="info" label="Sessions today" value={c?.today ?? '—'} sub="Confirmed or in lab" />
-        <KpiCard icon={Users} tone="accent" label="Students in lab" value={c?.inLab ?? '—'} sub="Checked out right now" />
+        <KpiCard icon={AlarmClock} tone={c?.overdue ? 'danger' : 'accent'} label="Overdue returns" value={c?.overdue ?? '—'} sub={`${c?.inLab ?? 0} checked out right now`} />
         <KpiCard icon={ListOrdered} label="On the waitlist" value={c?.waiting ?? '—'} sub="Promoted automatically" />
       </section>
 
@@ -65,7 +73,9 @@ export default function LabDeskPage() {
         {tab === 'desk' && <DeskPanel onChange={refreshCounts} />}
         {tab === 'inventory' && <InventoryPanel lab={lab} onChange={refreshCounts} />}
         {tab === 'waitlist' && <WaitlistPanel />}
+        {tab === 'maintenance' && <MaintenancePanel canResolve onChange={refreshCounts} />}
         {tab === 'analytics' && <AnalyticsView />}
+        {tab === 'reports' && <UsageReport />}
       </section>
     </>
   );
@@ -159,6 +169,14 @@ function ApprovalsPanel({ onChange }) {
 /* ---------- Check-in desk + return inspection (carried from A1/A2) ---------- */
 const CHECKLIST = ['No burnt or bent pins / headers', 'All probes and leads present and intact', 'Power and data cables returned', 'Accessories and case returned, unit cleaned'];
 
+/** What needs the instructor first: late units, then collections open now, then units in use, then the rest. */
+function deskOrder(r) {
+  if (r.overdueMinutes > 0) return 0;
+  if (r.collection?.state === 'open') return 1;
+  return r.status === 'IN-LAB' ? 2 : 3;
+}
+const slotKey = (r) => `${r.date}${r.startTime}`;
+
 function DeskPanel({ onChange }) {
   const toast = useToast();
   const [cms, setCms] = useState('');
@@ -170,7 +188,9 @@ function DeskPanel({ onChange }) {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
 
-  const rows = (list.data ?? []).filter((r) => (status === 'ACTIVE' ? ['CONFIRMED', 'IN-LAB', 'PENDING'].includes(r.status) : true));
+  const rows = (list.data ?? [])
+    .filter((r) => (status === 'ACTIVE' ? ['CONFIRMED', 'IN-LAB', 'PENDING'].includes(r.status) : true))
+    .sort((a, b) => (status === 'ACTIVE' ? deskOrder(a) - deskOrder(b) || slotKey(a).localeCompare(slotKey(b)) : 0));
 
   const checkin = async (r) => {
     setBusyId(r._id);
@@ -188,7 +208,7 @@ function DeskPanel({ onChange }) {
     setError(null);
     try {
       const { meta } = await api.patch(`/reservations/${returning._id}/return`, { condition: form.condition, notes: form.notes, checklist: form.checks.length === CHECKLIST.length });
-      toast.success(form.condition === 'Damaged' ? 'Return logged. The asset is now under maintenance.' : `Return logged as ${form.condition}.${meta?.promotedFromWaitlist ? ' A waiting student was promoted.' : ''}`);
+      toast.success(meta?.ticket ? `Return logged. Ticket ${meta.ticket} opened for the damaged unit.` : `Return logged as ${form.condition}.${meta?.promotedFromWaitlist ? ' A waiting student was promoted.' : ''}`);
       setReturning(null);
       list.reload({ quiet: true });
       onChange();
@@ -204,7 +224,10 @@ function DeskPanel({ onChange }) {
         <Field label="Show" className="toolbar__field">
           <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="ACTIVE">Active (pending, confirmed, in lab)</option>
+            <option value="OVERDUE">Overdue</option>
             <option value="RETURNED">Returned</option>
+            <option value="NO_SHOW">Not collected</option>
+            <option value="EXPIRED">Expired requests</option>
             <option value="CANCELLED">Cancelled</option>
             <option value="REJECTED">Rejected</option>
             <option value="ALL">Everything</option>
@@ -230,11 +253,13 @@ function DeskPanel({ onChange }) {
                   <td>{r.equipmentName}<br /><span className="mono small muted">{r.equipmentTag}</span></td>
                   <td>{formatDate(r.date, { day: 'numeric', month: 'short' })}<br /><span className="mono small">{r.startTime}–{r.endTime}</span></td>
                   <td>
-                    <StatusBadge status={r.status} />
+                    {r.overdueMinutes > 0 ? <Badge tone="danger" dot>Overdue {duration(r.overdueMinutes)}</Badge> : <StatusBadge status={r.status} />}
+                    {r.lateMinutes > 0 && <div className="mt-1 small muted">{duration(r.lateMinutes)} late</div>}
                     {r.returnCondition && <div className="mt-1"><Badge tone={r.returnCondition === 'Damaged' ? 'danger' : r.returnCondition === 'Minor' ? 'warning' : 'success'}>{r.returnCondition}</Badge></div>}
                   </td>
                   <td className="ta-right">
-                    {r.status === 'CONFIRMED' && <Button size="sm" icon={LogIn} onClick={() => checkin(r)} loading={busyId === r._id}>Check out</Button>}
+                    {r.status === 'CONFIRMED' && r.collection.state !== 'open' && <span className="muted small">{r.collection.state === 'early' ? `Collect ${r.collection.opens}–${r.collection.closes}` : 'Collection time is over'}</span>}
+                    {r.status === 'CONFIRMED' && r.collection.state === 'open' && <Button size="sm" icon={LogIn} onClick={() => checkin(r)} loading={busyId === r._id}>Check out</Button>}
                     {r.status === 'IN-LAB' && <Button size="sm" variant="accent" icon={Undo2} onClick={() => { setReturning(r); setForm({ condition: 'Pristine', checks: [], notes: '' }); setError(null); }}>Inspect return</Button>}
                     {r.status === 'PENDING' && <span className="muted small">Needs approval</span>}
                     {!['CONFIRMED', 'IN-LAB', 'PENDING'].includes(r.status) && <span className="muted small">{show(r.returnNotes) === '—' ? 'Closed' : r.returnNotes}</span>}
@@ -256,7 +281,7 @@ function DeskPanel({ onChange }) {
           <>
             <Button variant="ghost" onClick={() => setReturning(null)}>Cancel</Button>
             <Button type="submit" form="return-form" icon={CheckCircle2} loading={Boolean(busyId)} variant={form.condition === 'Damaged' ? 'danger' : 'primary'}>
-              {form.condition === 'Damaged' ? 'Log damage and start maintenance' : 'Complete return'}
+              {form.condition === 'Damaged' ? 'Log damage and open ticket' : 'Complete return'}
             </Button>
           </>
         )}
@@ -286,10 +311,10 @@ function DeskPanel({ onChange }) {
                 </label>
               ))}
             </div>
-            {form.condition === 'Damaged' && <p className="field__hint">The whole asset is taken out of service (status Maintenance) until you return it from the Inventory tab.</p>}
+            {form.condition === 'Damaged' && <p className="field__hint">This unit goes out of service and a maintenance ticket is opened. The other units stay bookable.</p>}
           </fieldset>
-          <Field label="Notes" error={error?.fields?.notes} hint="Optional, up to 300 characters">
-            <textarea className="input" rows={3} maxLength={300} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="e.g. Probe tip bent on CH2" />
+          <Field label={form.condition === 'Damaged' ? 'What is damaged' : 'Notes'} required={form.condition === 'Damaged'} error={error?.fields?.notes} hint={form.condition === 'Damaged' ? 'Shown to the student and on the ticket' : 'Optional, up to 300 characters'}>
+            <textarea className="input" rows={3} minLength={form.condition === 'Damaged' ? 5 : undefined} maxLength={300} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="e.g. Probe tip bent on CH2" />
           </Field>
           {error && !error.fields?.checklist && !error.fields?.notes && <p className="field__error" role="alert">{error.message}</p>}
         </form>
@@ -303,19 +328,9 @@ function InventoryPanel({ lab, onChange }) {
   const toast = useToast();
   const list = useResource((signal) => api.get('/equipment', { params: { scope: 'mine' }, signal }).then((r) => r.data), []);
   const [editing, setEditing] = useState(undefined); // undefined closed · null new · item edit
+  const [faulty, setFaulty] = useState(null);
   const [retiring, setRetiring] = useState(null);
   const [busyId, setBusyId] = useState(null);
-
-  const toggle = async (item) => {
-    setBusyId(item._id);
-    try {
-      const maintenance = item.status !== 'Maintenance';
-      const { meta } = await api.patch(`/equipment/${item._id}/maintenance`, { maintenance });
-      toast.success(maintenance ? `${item.tag} is under maintenance and cannot be booked.` : `${item.tag} is back in service.${meta?.promotedFromWaitlist ? ` ${meta.promotedFromWaitlist} waiting student(s) promoted.` : ''}`);
-      list.reload({ quiet: true });
-      onChange();
-    } catch (err) { toast.error(err.message); } finally { setBusyId(null); }
-  };
 
   const retire = async () => {
     setBusyId(retiring._id);
@@ -350,12 +365,12 @@ function InventoryPanel({ lab, onChange }) {
                 <tr key={it._id}>
                   <td><div className="asset-cell"><EquipmentMedia item={it} size="thumb" /><div><strong>{it.name}</strong><br /><span className="mono small muted">{it.tag}</span></div></div></td>
                   <td>{it.category}</td>
-                  <td className="mono">{it.availableQty} / {it.totalQty}</td>
+                  <td><span className="mono">{it.availableQty} / {it.totalQty}</span>{it.outOfServiceQty > 0 && <><br /><span className="small muted">{it.outOfServiceQty} out of service</span></>}</td>
                   <td><StatusBadge status={it.status} /></td>
                   <td><ClearanceBadge clearance={it.clearance} /></td>
                   <td className="ta-right">
                     <div className="btn-row btn-row--end">
-                      <Button size="sm" variant="secondary" icon={Wrench} onClick={() => toggle(it)} loading={busyId === it._id}>{it.status === 'Maintenance' ? 'Return to service' : 'Maintenance'}</Button>
+                      <Button size="sm" variant="secondary" icon={Wrench} onClick={() => setFaulty(it)} disabled={it.outOfServiceQty === it.totalQty}>Report fault</Button>
                       <Button size="sm" variant="secondary" icon={Pencil} onClick={() => setEditing(it)}>Edit</Button>
                       <Button size="sm" variant="danger-ghost" icon={Trash2} onClick={() => setRetiring(it)}>Retire</Button>
                     </div>
@@ -373,6 +388,7 @@ function InventoryPanel({ lab, onChange }) {
         onClose={() => setEditing(undefined)}
         onSaved={() => { setEditing(undefined); list.reload({ quiet: true }); }}
       />
+      <ReportFaultModal item={faulty} onClose={() => setFaulty(null)} onSaved={() => { setFaulty(null); list.reload({ quiet: true }); onChange(); }} />
       <ConfirmDialog open={Boolean(retiring)} busy={Boolean(busyId)} title="Retire this asset?" confirmLabel="Retire asset" onConfirm={retire} onClose={() => setRetiring(null)}>
         <p><strong>{retiring?.name}</strong> ({retiring?.tag}) will be removed from the catalogue. Past bookings keep their history. Assets with active bookings cannot be retired.</p>
       </ConfirmDialog>

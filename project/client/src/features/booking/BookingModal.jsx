@@ -260,7 +260,7 @@ export function BookingModal({ item, open, onClose, onBooked, readOnly = false }
                 {slot?.available && !submitError && (
                   <Alert tone="success" icon={CheckCircle2} title="Slot available">
                     {slot.requiresApproval ? 'FYP/Research equipment: your request goes to the lab engineer for approval.' : `${hours(slot.durationMinutes)} session.`}
-                    {' '}<strong>{slot.unitsFree} of {slot.totalQty}</strong> {slot.totalQty === 1 ? 'unit' : 'units'} free for this time.
+                    {' '}<strong>{slot.unitsFree} of {slot.workingQty}</strong> {slot.workingQty === 1 ? 'unit' : 'units'} free for this time.
                   </Alert>
                 )}
                 {(blocked || submitError?.code) && !submitError?.fields?.cmsId && (
@@ -319,6 +319,7 @@ function ResultView({ result, item, onClose }) {
       <p className="result__lead">{item.name}</p>
       <p className="muted">{formatDate(data.date)} · {data.startTime}–{data.endTime} · {hours(data.durationMinutes)}</p>
       <StatusBadge status={data.status} />
+      {data.collection && <p className="small">Collect it between <strong>{data.collection.opens}</strong> and <strong>{data.collection.closes}</strong>, or the unit is released.</p>}
       {pending && <p className="muted small">The {data.lab?.name} engineer will approve or reject this FYP/Research request. Your unit is held in the meantime.</p>}
       <div className="btn-row btn-row--center">
         <Link className="btn btn--secondary" to={`/pass/${data._id}`}><Ticket size={16} aria-hidden="true" /> <span>Open digital pass</span></Link>

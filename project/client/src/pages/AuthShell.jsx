@@ -60,7 +60,7 @@ export function AuthShell({ title, lede, children }) {
           <ul className="auth__facts">
             {FACTS.map(({ icon: Icon, text }) => <li key={text}><Icon size={14} aria-hidden="true" />{text}</li>)}
           </ul>
-          <p className="auth__foot">CS344 Web Engineering · Assignment 3 · Muhammad Hammad Butt (501399)</p>
+          <p className="auth__foot">CS344 Web Engineering · Group Project 2026</p>
         </div>
       </aside>
       <main className="auth__main" id="main">

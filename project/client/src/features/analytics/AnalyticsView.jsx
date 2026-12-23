@@ -15,7 +15,8 @@ import { formatDate, formatDateTime } from '../../utils/format.js';
  */
 // Solid, stable status colours (no tints): one fixed colour per state, matching the status badges.
 const CONDITION_COLOR = { Pristine: '#15803d', Minor: '#b45309', Damaged: '#b91c1c' };
-const STATUS_COLOR = { PENDING: '#b45309', CONFIRMED: '#2563eb', 'IN-LAB': '#0f766e', RETURNED: '#15803d', CANCELLED: '#475569', REJECTED: '#b91c1c' };
+const STATUS_COLOR = { PENDING: '#b45309', CONFIRMED: '#2563eb', 'IN-LAB': '#0f766e', RETURNED: '#15803d', CANCELLED: '#475569', REJECTED: '#b91c1c', NO_SHOW: '#9a3412', EXPIRED: '#64748b' };
+const STATUS_NAME = { PENDING: 'Awaiting approval', 'IN-LAB': 'In lab', NO_SHOW: 'Not collected' };
 
 function ChartCard({ title, caption, children, table }) {
   return (
@@ -149,7 +150,7 @@ export function AnalyticsView() {
       </div>
 
       <section className="kpi-grid" aria-label="Headline numbers">
-        <KpiCard icon={CalendarRange} label="Total bookings" value={t.bookings} sub={`${t.active} active right now`} />
+        <KpiCard icon={CalendarRange} label="Total bookings" value={t.bookings} sub={`${t.active} active · ${t.overdue} overdue`} />
         <KpiCard icon={Hourglass} tone="warning" label="Awaiting approval" value={t.pendingApproval} sub={t.avgDecisionHours !== null ? `Avg decision in ${t.avgDecisionHours} h` : 'No decisions yet'} />
         <KpiCard icon={ListOrdered} tone="info" label="Students waiting" value={t.waiting} sub="Auto-promoted when a slot frees" />
         <KpiCard icon={ShieldAlert} tone="danger" label="Damage rate" value={`${t.damageRate}%`} sub={`of ${t.returned} returned sessions`} />
@@ -221,7 +222,7 @@ export function AnalyticsView() {
           caption="Every reservation by current status."
           table={<DataTable columns={['Status', 'Count']} rows={s.statusBreakdown.map((x) => [x.status, x.count])} />}
         >
-          <BarList colorFor={(i) => STATUS_COLOR[i.key]} items={s.statusBreakdown.map((x) => ({ key: x.status, label: x.status === 'PENDING' ? 'Awaiting approval' : x.status.charAt(0) + x.status.slice(1).toLowerCase(), value: x.count, detail: `${x.count} of ${t.bookings} bookings` }))} />
+          <BarList colorFor={(i) => STATUS_COLOR[i.key]} items={s.statusBreakdown.map((x) => ({ key: x.status, label: STATUS_NAME[x.status] ?? x.status.charAt(0) + x.status.slice(1).toLowerCase(), value: x.count, detail: `${x.count} of ${t.bookings} bookings` }))} />
         </ChartCard>
       </div>
       <p className="muted small analytics__foot"><Clock3 size={14} aria-hidden="true" /> All times are Pakistan Standard Time (Asia/Karachi).</p>

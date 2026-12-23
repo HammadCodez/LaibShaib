@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useResource } from '../hooks/useResource.js';
 import { LoadingState, ErrorState, StatusBadge, Button } from '../components/ui.jsx';
-import { formatDate, formatDateTime, hours, show } from '../utils/format.js';
+import { duration, formatDate, formatDateTime, hours, show } from '../utils/format.js';
 import { BrandLogo } from '../components/Layout.jsx';
 
 /** Deterministic barcode bars derived from the pass reference (visual only, not a scannable code). */
@@ -90,7 +90,10 @@ export default function PassPage() {
             {r.requiresApproval && <li><span>{r.status === 'REJECTED' ? 'Rejected' : r.decision?.at ? 'Approved' : 'Approval'}</span><span>{r.decision?.at ? `${formatDateTime(r.decision.at)} · ${show(r.decision.by?.name)}` : 'Awaiting lab engineer'}</span></li>}
             {r.decision?.reason && <li><span>Reason</span><span>{r.decision.reason}</span></li>}
             {r.checkedInAt && <li><span>Checked out</span><span>{formatDateTime(r.checkedInAt)}</span></li>}
-            {r.returnedAt && <li><span>Returned</span><span>{formatDateTime(r.returnedAt)} · {show(r.returnCondition)}</span></li>}
+            {r.returnedAt && <li><span>Returned</span><span>{formatDateTime(r.returnedAt)} · {show(r.returnCondition)}{r.lateMinutes > 0 && ` · ${duration(r.lateMinutes)} late`}</span></li>}
+            {r.collection && <li><span>Collect</span><span>{r.collection.opens}–{r.collection.closes}</span></li>}
+            {r.overdueMinutes > 0 && <li><span>Overdue</span><span>{duration(r.overdueMinutes)}</span></li>}
+            {r.closedAt && <li><span>{r.status === 'NO_SHOW' ? 'Not collected' : 'Expired'}</span><span>{formatDateTime(r.closedAt)}</span></li>}
           </ol>
         </section>
 
