@@ -33,7 +33,7 @@ mongoose.set('strictQuery', true);
 function serveWebsite(app) {
   const dist = path.resolve(import.meta.dirname, '../../client/dist');
   if (!env.isProd || !existsSync(path.join(dist, 'index.html'))) return;
-  app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }), notFound);
   app.use(express.static(dist));
   app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api') ? res.sendFile(path.join(dist, 'index.html')) : next()));
 }
