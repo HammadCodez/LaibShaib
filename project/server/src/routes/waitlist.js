@@ -11,7 +11,7 @@ import { Router } from 'express';
 import { WaitlistEntry } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { validateBookingBody } from '../services/validators.js';
-import { evaluateSlot, loadEquipmentForBooking, statusForSlotCode } from '../services/scheduling.js';
+import { evaluateSlot, inTransaction, loadEquipmentForBooking, lockEquipment, statusForSlotCode } from '../services/scheduling.js';
 import { objectId, str } from '../utils/input.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -50,12 +50,13 @@ router.get('/', async (req, res) => {
   res.json({ ok: true, data: await withPositions(entries) });
 });
 
-router.post('/', requireRole('student'), async (req, res) => {
-  const { equipmentId, fields } = validateBookingBody(req.body, req.user);
-  const equipment = await loadEquipmentForBooking(equipmentId);
+/** Locks the asset, so a cancellation at the same moment cannot free the slot unnoticed. */
+async function joinQueue(session, user, equipmentId, fields) {
+  const equipment = await loadEquipmentForBooking(equipmentId, session);
   if (!equipment) throw ApiError.notFound('Equipment');
+  await lockEquipment(equipmentId, session);
 
-  const slot = await evaluateSlot(equipment, fields, { userId: req.user._id });
+  const slot = await evaluateSlot(equipment, fields, { session, userId: user._id });
   if (slot.available) {
     throw ApiError.conflict('SLOT_AVAILABLE', 'This slot is free — book it directly instead of joining the waitlist.');
   }
@@ -63,14 +64,19 @@ router.post('/', requireRole('student'), async (req, res) => {
     // Rule violations (quota, past, hours, maintenance) cannot be waited out.
     throw new ApiError(statusForSlotCode(slot.code), slot.code, slot.reason);
   }
-  const waiting = await WaitlistEntry.countDocuments({ user: req.user._id, status: 'WAITING' });
+  const waiting = await WaitlistEntry.countDocuments({ user: user._id, status: 'WAITING' }).session(session);
   if (waiting >= MAX_WAITING_PER_STUDENT) {
     throw ApiError.conflict('WAITLIST_LIMIT', `You can wait for at most ${MAX_WAITING_PER_STUDENT} slots at a time. Leave one first.`);
   }
+  const [entry] = await WaitlistEntry.create([{ ...fields, equipment: equipment._id, lab: equipment.lab._id, user: user._id }], { session });
+  return entry;
+}
 
+router.post('/', requireRole('student'), async (req, res) => {
+  const { equipmentId, fields } = validateBookingBody(req.body, req.user);
   let entry;
   try {
-    entry = await WaitlistEntry.create({ ...fields, equipment: equipment._id, lab: equipment.lab._id, user: req.user._id });
+    entry = await inTransaction((session) => joinQueue(session, req.user, equipmentId, fields));
   } catch (err) {
     if (err?.code === 11000) throw ApiError.conflict('ALREADY_WAITING', 'You are already on the waitlist for this slot.');
     throw err;

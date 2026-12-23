@@ -29,7 +29,7 @@ function pick(body, keys) {
 router.get('/', async (_req, res) => {
   const [labs, stock, staff] = await Promise.all([
     Lab.find().sort({ code: 1 }).lean(),
-    Equipment.find().select('lab totalQty status').lean().then((rows) => withAvailability(rows)),
+    Equipment.find().select('lab totalQty').lean().then((rows) => withAvailability(rows)),
     User.find({ role: 'instructor' }, { name: 1, email: 1, staffId: 1, lab: 1 }).lean(),
   ]);
   const data = labs.map((lab) => {

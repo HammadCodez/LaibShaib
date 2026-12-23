@@ -12,16 +12,24 @@
  *   PATCH  /:id/return             lab instructor: IN-LAB → RETURNED (inspection) 200 | 403 | 409 | 422
  *
  * Lifecycle:  PENDING ─approve→ CONFIRMED ─checkin→ IN-LAB ─return→ RETURNED
- *                └─reject→ REJECTED    └─cancel→ CANCELLED
+ *                ├─reject→ REJECTED    ├─cancel→ CANCELLED
+ *                └─no decision→ EXPIRED └─not collected→ NO_SHOW      (services/lifecycle.js)
+ *
+ * Every change runs in a transaction that re-reads the booking, so two people acting on it at the
+ * same moment cannot both succeed.
  */
 import { Router } from 'express';
-import { Reservation, Equipment } from '../models/index.js';
+import { Reservation } from '../models/index.js';
 import { RESERVATION_STATUSES } from '../models/constants.js';
 import { authenticate, requireRole, instructorLabId } from '../middleware/auth.js';
 import { validateBookingBody, validateReturnBody, check } from '../services/validators.js';
 import {
-  inTransaction, bookInSession, evaluateSlot, loadEquipmentForBooking, promoteWaitlist,
+  inTransaction, bookInSession, evaluateSlot, loadEquipmentForBooking, lockEquipment, promoteAllWaiting, promoteWaitlist,
 } from '../services/scheduling.js';
+import { outOfServiceUnits } from '../services/availability.js';
+import { collectionWindow, lateMinutes, overdueFilter, withLiveState } from '../services/lifecycle.js';
+import { openTicket } from '../services/maintenance.js';
+import { describeSlot, notify } from '../services/notifications.js';
 import { objectId, str } from '../utils/input.js';
 import { isRealDate } from '../utils/time.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -30,7 +38,7 @@ const router = Router();
 router.use(authenticate);
 
 const POPULATE = [
-  { path: 'equipment', select: 'name tag category clearance status' },
+  { path: 'equipment', select: 'name tag category clearance' },
   { path: 'lab', select: 'code name room school openTime closeTime' },
   { path: 'decision.by', select: 'name' },
 ];
@@ -63,7 +71,7 @@ function requireStatus(res, allowed, verb) {
 
 async function respond(res, id, status = 200, meta) {
   const data = await withRefs(Reservation.findById(id)).lean();
-  res.status(status).json({ ok: true, data, ...(meta ? { meta } : {}) });
+  res.status(status).json({ ok: true, data: withLiveState(data), ...(meta ? { meta } : {}) });
 }
 
 router.get('/', async (req, res) => {
@@ -73,7 +81,8 @@ router.get('/', async (req, res) => {
   if (user.role === 'instructor') filter.lab = user.lab._id;
 
   const status = str(req.query.status, { max: 20 });
-  if (status && status !== 'ALL') {
+  if (status === 'OVERDUE') Object.assign(filter, overdueFilter());
+  else if (status && status !== 'ALL') {
     if (!RESERVATION_STATUSES.includes(status)) throw ApiError.badRequest('INVALID_FILTER', 'Unknown status filter.');
     filter.status = status;
   }
@@ -87,7 +96,7 @@ router.get('/', async (req, res) => {
     filter.date = req.query.date;
   }
   const data = await withRefs(Reservation.find(filter).sort({ date: -1, startMinutes: -1 }).limit(500)).lean();
-  res.json({ ok: true, data });
+  res.json({ ok: true, data: data.map((r) => withLiveState(r)) });
 });
 
 router.get('/check', requireRole('student'), async (req, res) => {
@@ -119,19 +128,26 @@ router.patch('/:id/cancel', async (req, res) => {
     requireStatus(found, ['PENDING', 'CONFIRMED'], 'cancelled');
     found.status = 'CANCELLED';
     await found.save({ session });
+    await lockEquipment(found.equipment, session);
     return promoteWaitlist(found.equipment, found.date, session);
   });
   await respond(res, req.params.id, 200, { promotedFromWaitlist: promoted.length });
 });
 
 router.patch('/:id/approve', requireRole('instructor'), async (req, res) => {
-  const found = await loadReservation(req.params.id);
-  requireLabInstructor(req.user, found);
-  requireStatus(found, ['PENDING'], 'approved');
-  found.status = 'CONFIRMED';
-  found.decision = { by: req.user._id, at: new Date(), reason: str(req.body?.note, { max: 300 }) || undefined };
-  await found.save();
-  await respond(res, found._id);
+  await inTransaction(async (session) => {
+    const found = await loadReservation(req.params.id, session);
+    requireLabInstructor(req.user, found);
+    requireStatus(found, ['PENDING'], 'approved');
+    found.status = 'CONFIRMED';
+    found.decision = { by: req.user._id, at: new Date(), reason: str(req.body?.note, { max: 300 }) || undefined };
+    await found.save({ session });
+    await notify([found.user], {
+      type: 'APPROVED', title: 'Request approved', link: `/pass/${found._id}`,
+      body: `${describeSlot(found)} is confirmed. Collect it by ${collectionWindow(found).closes}. Your pass is ${found.ref}.`,
+    }, session);
+  });
+  await respond(res, req.params.id);
 });
 
 router.patch('/:id/reject', requireRole('instructor'), async (req, res) => {
@@ -146,42 +162,68 @@ router.patch('/:id/reject', requireRole('instructor'), async (req, res) => {
     found.status = 'REJECTED';
     found.decision = { by: req.user._id, at: new Date(), reason };
     await found.save({ session });
+    await lockEquipment(found.equipment, session);
+    await notify([found.user], { type: 'REJECTED', title: 'Request rejected', link: '/bookings', body: `${describeSlot(found)}: ${reason}` }, session);
     return promoteWaitlist(found.equipment, found.date, session);
   });
   await respond(res, req.params.id, 200, { promotedFromWaitlist: promoted.length });
 });
 
 router.patch('/:id/checkin', requireRole('instructor'), async (req, res) => {
-  const found = await loadReservation(req.params.id);
-  requireLabInstructor(req.user, found);
-  requireStatus(found, ['CONFIRMED'], 'checked out');
-  found.status = 'IN-LAB';
-  found.checkedInAt = new Date();
-  await found.save();
-  await respond(res, found._id);
+  await inTransaction(async (session) => {
+    const found = await loadReservation(req.params.id, session);
+    requireLabInstructor(req.user, found);
+    requireStatus(found, ['CONFIRMED'], 'checked out');
+
+    const window = collectionWindow(found);
+    if (window.state === 'early') {
+      throw ApiError.conflict('TOO_EARLY', `This booking can be collected on ${found.date} from ${window.opens}.`);
+    }
+    if (window.state === 'over') {
+      throw ApiError.conflict('COLLECTION_OVER', `This booking had to be collected by ${window.closes} on ${found.date}.`);
+    }
+    const equipment = await lockEquipment(found.equipment, session);
+    const [out, inLab] = [
+      await outOfServiceUnits(found.equipment, session),
+      await Reservation.countDocuments({ equipment: found.equipment, status: 'IN-LAB' }).session(session),
+    ];
+    if (inLab >= equipment.totalQty - out) {
+      throw ApiError.conflict('NO_UNIT_READY', 'No working unit is on the shelf. Inspect a return or resolve a maintenance ticket first.');
+    }
+    found.status = 'IN-LAB';
+    found.checkedInAt = new Date();
+    await found.save({ session });
+  });
+  await respond(res, req.params.id);
 });
 
 router.patch('/:id/return', requireRole('instructor'), async (req, res) => {
-  const found = await loadReservation(req.params.id);
-  requireLabInstructor(req.user, found);
-  requireStatus(found, ['IN-LAB'], 'returned');
-  const input = validateReturnBody(req.body);
+  const { promoted, ticket } = await inTransaction(async (session) => {
+    const found = await loadReservation(req.params.id, session);
+    requireLabInstructor(req.user, found);
+    requireStatus(found, ['IN-LAB'], 'returned');
+    const input = validateReturnBody(req.body);
 
-  const promoted = await inTransaction(async (session) => {
-    const doc = await loadReservation(String(found._id), session);
-    doc.status = 'RETURNED';
-    doc.returnCondition = input.condition;
-    doc.returnNotes = input.notes;
-    doc.returnedAt = new Date();
-    await doc.save({ session });
-    if (input.condition === 'Damaged') {
-      // A damaged return takes the whole asset out of service (A2 rule).
-      await Equipment.updateOne({ _id: doc.equipment }, { $set: { status: 'Maintenance' }, $inc: { bookingSeq: 1 } }, { session });
-      return [];
-    }
-    return promoteWaitlist(doc.equipment, doc.date, session);
+    found.set({
+      status: 'RETURNED', returnCondition: input.condition, returnNotes: input.notes,
+      returnedAt: new Date(), lateMinutes: lateMinutes(found),
+    });
+    await found.save({ session });
+    await lockEquipment(found.equipment, session);
+
+    // Only the damaged unit goes out of service. The other units stay bookable.
+    const opened = input.condition === 'Damaged'
+      ? (await openTicket(session, {
+        equipmentId: found.equipment, kind: 'Damage', units: 1, description: input.notes, user: req.user, reservation: found._id,
+      })).ticket
+      : null;
+    await notify([found.user], {
+      type: 'RETURNED', title: opened ? 'Damage recorded on your return' : 'Return completed', link: `/pass/${found._id}`,
+      body: opened ? `${found.equipmentName}: ${input.notes} (ticket ${opened.ref}). Contact the lab if you disagree.` : `${found.equipmentName} was inspected: ${input.condition}.`,
+    }, session);
+    return { promoted: await promoteAllWaiting(found.equipment, session), ticket: opened };
   });
-  await respond(res, found._id, 200, { promotedFromWaitlist: promoted.length });
+  await respond(res, req.params.id, 200, { promotedFromWaitlist: promoted.length, ticket: ticket?.ref ?? null });
 });
 
 export default router;

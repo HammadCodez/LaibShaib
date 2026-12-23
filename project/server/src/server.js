@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { env, assertSafeConfig } from './config/env.js';
 import { createApp } from './app.js';
 import { seedIfEmpty } from './seed/seed.js';
+import { startSweeper } from './services/lifecycle.js';
 
 async function main() {
   assertSafeConfig();
@@ -13,10 +14,12 @@ async function main() {
   await mongoose.syncIndexes();
   if (env.seedOnStart) await seedIfEmpty();
 
+  const stopSweeper = startSweeper();
   const server = createApp().listen(env.port, () => console.log(`[LabShaib API] listening on :${env.port}`));
 
   const shutdown = async (signal) => {
     console.log(`[LabShaib API] ${signal} received, shutting down`);
+    stopSweeper();
     server.close();
     await mongoose.disconnect();
     process.exit(0);

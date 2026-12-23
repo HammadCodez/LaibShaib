@@ -46,6 +46,11 @@ const reservationSchema = new mongoose.Schema(
     },
     checkedInAt: Date,
     returnedAt: Date,
+    /** Minutes past the end time when it was returned. */
+    lateMinutes: { type: Number, default: 0 },
+    /** When an uncollected or undecided booking was closed automatically. */
+    closedAt: Date,
+    overdueNotifiedAt: { type: Date, default: null },
     returnCondition: { type: String, enum: [...RETURN_CONDITIONS, null], default: null },
     returnNotes: { type: String, trim: true, maxlength: [300, 'At most 300 characters.'] },
     fromWaitlist: { type: Boolean, default: false },

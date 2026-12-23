@@ -4,13 +4,14 @@
  * Nothing here is stored. Free units are always calculated from the bookings themselves, so the
  * number cannot drift, and a booking for next week does not make a unit look busy today.
  *
- *   A window is free when   (most units in use at any moment inside it) < totalQty
+ *   A window is free when   (most units in use at any moment inside it) < working units
+ *   Working units           totalQty minus the units on open maintenance tickets
  *
  * Units of one asset are interchangeable, so the most units in use at the same moment is what
  * matters, not how many bookings touch the window. Example with 2 units:
  *   09–10 and 10–11 both touch a 09–11 request, but only one unit is ever in use, so it fits.
  */
-import { Reservation } from '../models/index.js';
+import { MaintenanceTicket, Reservation } from '../models/index.js';
 import { ACTIVE_STATUSES } from '../models/constants.js';
 import { SLOT_STEP_MINUTES, nowInLabZone, toHHMM } from '../utils/time.js';
 
@@ -66,6 +67,17 @@ export function usageBands(bookings, openM, closeM, totalQty) {
   return bands;
 }
 
+/** Bookings that do not fit when only `capacity` units work. Earlier entries in the list keep their place. */
+export function bookingsOverCapacity(bookings, capacity) {
+  const kept = [];
+  const over = [];
+  for (const b of bookings) {
+    if (peakUsage(kept, b.startMinutes, b.endMinutes).peak < capacity) kept.push(b);
+    else over.push(b);
+  }
+  return over;
+}
+
 /**
  * Adjusts stored booking times to what is physically true today. A unit that is checked out stays
  * out until it is returned, even if its booked time is over or the booking is for another day.
@@ -90,6 +102,12 @@ const heldOnFilter = (date, now) => ({
   status: { $in: ACTIVE_STATUSES },
   ...(date === now.date ? { $or: [{ date }, { status: 'IN-LAB' }] } : { date }),
 });
+
+/** Units of one asset on open maintenance tickets. */
+export async function outOfServiceUnits(equipmentId, session) {
+  const open = await MaintenanceTicket.find({ equipment: equipmentId, status: 'OPEN' }).select('units').session(session ?? null).lean();
+  return open.reduce((sum, t) => sum + t.units, 0);
+}
 
 /** Bookings that hold a unit of one asset on one date, earliest first. */
 export async function dayBookings(equipmentId, date, session, now = nowInLabZone()) {
@@ -118,14 +136,20 @@ export async function upcomingPeak(equipmentId, session, now = nowInLabZone()) {
 }
 
 /**
- * Adds today's live numbers to plain equipment objects using one query for the whole list:
- *   availableQty  units free at this moment
- *   peakToday     most units in use at one moment today
- *   status        'Reserved' when every unit is in use right now (never stored)
+ * Adds today's live numbers to plain equipment objects using two queries for the whole list:
+ *   outOfServiceQty  units on open maintenance tickets
+ *   availableQty     working units free at this moment
+ *   peakToday        most units in use at one moment today
+ *   status           'Maintenance' with no working units, 'Reserved' when all of them are in use
  */
 export async function withAvailability(items, now = nowInLabZone()) {
-  const rows = await Reservation.find({ equipment: { $in: items.map((i) => i._id) }, ...heldOnFilter(now.date, now) })
-    .select(FIELDS).lean();
+  const ids = items.map((i) => i._id);
+  const [rows, tickets] = await Promise.all([
+    Reservation.find({ equipment: { $in: ids }, ...heldOnFilter(now.date, now) }).select(FIELDS).lean(),
+    MaintenanceTicket.find({ equipment: { $in: ids }, status: 'OPEN' }).select('equipment units').lean(),
+  ]);
+  const outById = new Map();
+  for (const t of tickets) outById.set(String(t.equipment), (outById.get(String(t.equipment)) ?? 0) + t.units);
   const byItem = new Map();
   for (const row of rows) {
     const key = String(row.equipment);
@@ -133,11 +157,12 @@ export async function withAvailability(items, now = nowInLabZone()) {
   }
   return items.map((item) => {
     const held = byItem.get(String(item._id)) ?? [];
-    const inMaintenance = item.status === 'Maintenance';
+    const outOfServiceQty = Math.min(item.totalQty, outById.get(String(item._id)) ?? 0);
+    const working = item.totalQty - outOfServiceQty;
     const inUse = peakUsage(held, now.minutes, now.minutes + 1).peak;
-    const availableQty = inMaintenance ? 0 : Math.max(0, item.totalQty - inUse);
-    const status = inMaintenance ? 'Maintenance' : availableQty > 0 ? 'Available' : 'Reserved';
-    return { ...item, status, availableQty, peakToday: Math.min(item.totalQty, peakUsage(held, 0, DAY_MINUTES).peak) };
+    const availableQty = Math.max(0, working - inUse);
+    const status = working === 0 ? 'Maintenance' : availableQty > 0 ? 'Available' : 'Reserved';
+    return { ...item, status, availableQty, outOfServiceQty, peakToday: Math.min(item.totalQty, peakUsage(held, 0, DAY_MINUTES).peak) };
   });
 }
 
@@ -150,7 +175,7 @@ export function summariseUnits(items) {
     totalUnits,
     freeUnits: sum((i) => i.availableQty),
     peakUnits,
-    maintenanceUnits: sum((i) => (i.status === 'Maintenance' ? i.totalQty : 0)),
+    maintenanceUnits: sum((i) => i.outOfServiceQty),
     maintenanceCount: sum((i) => (i.status === 'Maintenance' ? 1 : 0)),
     utilization: totalUnits ? Math.round((peakUnits / totalUnits) * 100) : 0,
   };

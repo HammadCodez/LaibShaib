@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startStack, stopStack, reseed, api, tokenFor, auth, equipmentByTag, daysAhead, bookingBody, AYESHA, DANIYAL,
+  startStack, stopStack, reseed, setLabTime, api, tokenFor, auth, equipmentByTag, daysAhead, bookingBody, AYESHA, DANIYAL,
 } from './helpers.js';
 import {
   peakUsage, earliestFreeWindow, usageBands, asHeldOn, dayBookings, upcomingPeak, DAY_MINUTES,
@@ -104,6 +104,7 @@ describe('Multi-unit booking through the API', () => {
   });
 
   test('checking a unit out makes it unavailable now, and returning it frees it', async () => {
+    await setLabTime('08:45', 1); // 15 minutes before tomorrow's bookings
     const t = await tokenFor('instructorLab1');
     const list = (await api().get('/api/reservations').set(auth(t))).body.data;
     const target = list.find((r) => r.equipment.tag === SALEAE && r.status === 'CONFIRMED');
@@ -115,6 +116,7 @@ describe('Multi-unit booking through the API', () => {
   });
 
   test('status becomes Reserved only while every unit is out, and the status filter agrees', async () => {
+    await setLabTime('08:45', 1);
     const t = await tokenFor('instructorLab1');
     const list = (await api().get('/api/reservations').set(auth(t))).body.data;
     for (const r of list.filter((x) => x.equipment.tag === SALEAE && x.status === 'CONFIRMED')) {
@@ -142,8 +144,8 @@ describe('Multi-unit booking through the API', () => {
     const d = await daysAhead(3);
     await book('student', basys, d, '09:00', '10:00');
     await book('student2', basys, d, '10:00', '11:00', AYESHA);
-    assert.equal(await upcomingPeak(basys._id), 1);
-    const ok = await api().put(`/api/equipment/${basys._id}`).set(auth(asif)).send({ totalQty: 1 });
+    assert.equal(await upcomingPeak(basys._id), 2, 'an overdue unit plus one booking, although four bookings are active');
+    const ok = await api().put(`/api/equipment/${basys._id}`).set(auth(asif)).send({ totalQty: 2 });
     assert.equal(ok.status, 200);
   });
 
@@ -161,7 +163,7 @@ describe('Multi-unit booking through the API', () => {
     const t = await tokenFor('student');
     const saleae = await equipmentByTag(SALEAE, t);
     const { data } = (await api().get(`/api/equipment/${saleae._id}/schedule`).query({ date: await daysAhead(1) }).set(auth(t))).body;
-    assert.equal(data.totalQty, 2);
+    assert.equal(data.workingQty, 2);
     assert.deepEqual(data.bands, [
       { startTime: '08:30', endTime: '09:00', used: 0, free: 2 },
       { startTime: '09:00', endTime: '11:00', used: 2, free: 0 },

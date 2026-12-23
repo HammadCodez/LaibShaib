@@ -29,8 +29,12 @@ export function isRealDate(value) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+/** Where "now" comes from. Tests replace it so results do not depend on the time of day they run. */
+let clock = () => new Date();
+export function setClock(fn) { clock = fn ?? (() => new Date()); }
+
 /** { date: 'YYYY-MM-DD', minutes: number } for the current moment in the lab timezone. */
-export function nowInLabZone(at = new Date()) {
+export function nowInLabZone(at = clock()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', {
       timeZone: env.timezone,

@@ -9,6 +9,7 @@ import { Reservation, Equipment, Lab, WaitlistEntry } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { addDays, nowInLabZone } from '../utils/time.js';
 import { summariseUnits, withAvailability } from '../services/availability.js';
+import { overdueFilter } from '../services/lifecycle.js';
 
 const router = Router();
 router.use(authenticate, requireRole('superadmin', 'instructor'));
@@ -23,7 +24,7 @@ router.get('/summary', async (req, res) => {
   const trendTo = addDays(today, 7);
 
   const [
-    statusRows, hourRows, topRows, conditionRows, trendRows, labRows, stock, labs, waiting, decisionRows,
+    statusRows, hourRows, topRows, conditionRows, trendRows, labRows, stock, labs, waiting, decisionRows, overdue, lateReturns,
   ] = await Promise.all([
     Reservation.aggregate([{ $match: labMatch }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Reservation.aggregate([
@@ -48,13 +49,15 @@ router.get('/summary', async (req, res) => {
       { $match: { ...labMatch, status: { $in: COUNTED } } },
       { $group: { _id: '$lab', bookings: { $sum: 1 }, minutes: { $sum: '$durationMinutes' } } },
     ]),
-    Equipment.find(labMatch).select('lab totalQty status').lean().then((rows) => withAvailability(rows)),
+    Equipment.find(labMatch).select('lab totalQty').lean().then((rows) => withAvailability(rows)),
     Lab.find(scoped ? { _id: req.user.lab._id } : {}).sort({ code: 1 }).lean(),
     WaitlistEntry.countDocuments({ ...labMatch, status: 'WAITING' }),
     Reservation.aggregate([
       { $match: { ...labMatch, requiresApproval: true, 'decision.at': { $exists: true } } },
       { $group: { _id: null, avgMs: { $avg: { $subtract: ['$decision.at', '$createdAt'] } }, decided: { $sum: 1 } } },
     ]),
+    Reservation.countDocuments({ ...labMatch, ...overdueFilter() }),
+    Reservation.countDocuments({ ...labMatch, lateMinutes: { $gt: 0 } }),
   ]);
 
   const byStatus = Object.fromEntries(statusRows.map((r) => [r._id, r.count]));
@@ -98,12 +101,15 @@ router.get('/summary', async (req, res) => {
         returned,
         cancelled: byStatus.CANCELLED ?? 0,
         rejected: byStatus.REJECTED ?? 0,
+        noShows: byStatus.NO_SHOW ?? 0,
+        overdue,
+        lateReturns,
         bookedHours: Math.round((bookedMinutes / 60) * 10) / 10,
         avgSessionHours: counted ? Math.round((bookedMinutes / counted / 60) * 100) / 100 : 0,
         damageRate: returned ? Math.round(((conditions.Damaged ?? 0) / returned) * 100) : 0,
         avgDecisionHours: decision ? Math.round((decision.avgMs / 3_600_000) * 10) / 10 : null,
       },
-      statusBreakdown: ['PENDING', 'CONFIRMED', 'IN-LAB', 'RETURNED', 'CANCELLED', 'REJECTED'].map((s) => ({ status: s, count: byStatus[s] ?? 0 })),
+      statusBreakdown: ['PENDING', 'CONFIRMED', 'IN-LAB', 'RETURNED', 'CANCELLED', 'REJECTED', 'NO_SHOW', 'EXPIRED'].map((s) => ({ status: s, count: byStatus[s] ?? 0 })),
       returnConditions: ['Pristine', 'Minor', 'Damaged'].map((c) => ({ condition: c, count: conditions[c] ?? 0 })),
       labUtilization,
       busyHours,

@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startStack, stopStack, reseed, api, tokenFor, auth, equipmentByTag, daysAhead, bookingBody, AYESHA, DANIYAL,
+  startStack, stopStack, reseed, setLabTime, api, tokenFor, auth, equipmentByTag, daysAhead, bookingBody, AYESHA, DANIYAL,
 } from './helpers.js';
 
 before(startStack);
@@ -64,25 +64,21 @@ describe('Catalogue search and scoped equipment management', () => {
     const t = await tokenFor('instructorLab1');
     const rigol = await equipmentByTag(TAG.rigol, t);
     const put = await api().put(`/api/equipment/${rigol._id}`).set(auth(t)).send({ name: 'Renamed' });
-    const patch = await api().patch(`/api/equipment/${rigol._id}/maintenance`).set(auth(t)).send({ maintenance: true });
+    const ticket = await api().post('/api/maintenance').set(auth(t)).send({ equipmentId: rigol._id, kind: 'Service', units: 1, description: 'Yearly service.' });
     const del = await api().delete(`/api/equipment/${rigol._id}`).set(auth(t));
-    for (const r of [put, patch, del]) {
+    for (const r of [put, ticket, del]) {
       assert.equal(r.status, 403);
       assert.equal(r.body.error.code, 'OUT_OF_SCOPE');
     }
   });
 
-  test('successful update: instructor edits and toggles maintenance on own equipment (200)', async () => {
+  test('successful update: instructor edits own equipment (200)', async () => {
     const t = await tokenFor('instructorLab1');
     const basys = await equipmentByTag(TAG.basys, t);
     const put = await api().put(`/api/equipment/${basys._id}`).set(auth(t)).send({ name: 'Digilent Basys 3 FPGA Board', totalQty: 10 });
     assert.equal(put.status, 200);
     assert.equal(put.body.data.name, 'Digilent Basys 3 FPGA Board');
     assert.equal(put.body.data.totalQty, 10);
-
-    const on = await api().patch(`/api/equipment/${basys._id}/maintenance`).set(auth(t)).send({ maintenance: true });
-    assert.equal(on.body.data.status, 'Maintenance');
-    assert.equal(on.body.data.availableQty, 0);
   });
 
   test('retiring an asset with active bookings is a 409', async () => {
@@ -187,7 +183,7 @@ describe('Reservations: rules carried from A1/A2', () => {
     assert.equal(checkin.status, 403);
   });
 
-  test('check-in → damaged return puts the asset into maintenance; invalid transitions are 409', async () => {
+  test('check-in → damaged return takes one unit out of service; invalid transitions are 409', async () => {
     const t = await tokenFor('instructorLab1');
     const list = await api().get('/api/reservations').set(auth(t));
     assert.ok(list.body.data.every((r) => r.lab.code === 'LAB-01'), 'instructor list is scoped to own lab');
@@ -196,6 +192,7 @@ describe('Reservations: rules carried from A1/A2', () => {
     const earlyReturn = await api().patch(`/api/reservations/${booking._id}/return`).set(auth(t)).send({ condition: 'Pristine', checklist: true });
     assert.equal(earlyReturn.status, 409);
 
+    await setLabTime(booking.startTime, 1);
     const ci = await api().patch(`/api/reservations/${booking._id}/checkin`).set(auth(t));
     assert.equal(ci.status, 200);
     assert.equal(ci.body.data.status, 'IN-LAB');
@@ -206,7 +203,10 @@ describe('Reservations: rules carried from A1/A2', () => {
     const ret = await api().patch(`/api/reservations/${booking._id}/return`).set(auth(t)).send({ condition: 'Damaged', checklist: true, notes: 'Burnt pin on JA header' });
     assert.equal(ret.status, 200);
     assert.equal(ret.body.data.status, 'RETURNED');
-    assert.equal(ret.body.data.equipment.status, 'Maintenance');
+    assert.match(ret.body.meta.ticket, /^MT-\d{4}-\d{3}$/);
+    const item = await equipmentByTag(booking.equipmentTag, t);
+    assert.equal(item.outOfServiceQty, 1);
+    assert.notEqual(item.status, 'Maintenance', 'the other units stay bookable');
   });
 
   test('race safety: two students booking the last unit at once → exactly one 201 and one 409', async () => {

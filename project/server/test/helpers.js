@@ -16,6 +16,7 @@ export const EMAILS = {
   student: 'mbutt.se15@seecs.edu.pk', // Hammad, CMS 501399
   student2: 'amalik.ee12@seecs.edu.pk', // Ayesha, CMS 501140
   student3: 'dkhan.cs14@seecs.edu.pk', // Daniyal, CMS 489211
+  student4: 'sahmed.cs14@seecs.edu.pk', // Sara, CMS 512077, has an overdue Basys board
   instructorLab1: 'asif.bilal@seecs.edu.pk', // LAB-01 Embedded Systems
   instructorLab2: 'maria.siddiqui@seecs.edu.pk', // LAB-02 Circuits & Telecom
   instructorLab3: 'zeeshan.tariq@seecs.edu.pk', // LAB-03 AI & Robotics
@@ -32,8 +33,17 @@ export async function startStack() {
   const { createApp } = await import('../src/app.js');
   ({ seedDemo } = await import('../src/seed/seed.js'));
   await mongoose.syncIndexes();
+  // 08:00 in the lab: today's bookings are still ahead, whatever time the tests run.
+  await setLabTime('08:00');
   app = createApp();
   return app;
+}
+
+/** Sets the lab's clock to a time today, or n days from today. */
+export async function setLabTime(hhmm, days = 0) {
+  const { setClock, addDays, nowInLabZone } = await import('../src/utils/time.js');
+  const at = new Date(`${addDays(nowInLabZone(new Date()).date, days)}T${hhmm}:00+05:00`);
+  setClock(() => at);
 }
 
 export async function stopStack() {
@@ -41,7 +51,10 @@ export async function stopStack() {
   await replSet?.stop();
 }
 
-export const reseed = () => seedDemo();
+export async function reseed() {
+  await setLabTime('08:00');
+  return seedDemo();
+}
 export const api = () => request(app);
 
 /** Logs in and returns a Bearer token. */

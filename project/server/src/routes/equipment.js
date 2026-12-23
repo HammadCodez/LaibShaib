@@ -5,21 +5,20 @@
  *   GET    /:id/schedule?date=YYYY-MM-DD                            that day's taken windows (CMS masked) and units in use
  *   POST   /                    instructor   add to OWN lab (lab comes from the token user)  201
  *   PUT    /:id                 instructor   edit, own lab only                               200 | 403
- *   PATCH  /:id/maintenance     instructor   {"maintenance": true|false}                      200 | 403
  *   DELETE /:id                 instructor   retire (no active bookings)                      204 | 403 | 409
  *   GET    /:id/image                        the product photo (versioned URL, cached)        200 | 404
  *   PUT    /:id/image           instructor   {"image": "data:image/webp;base64,..."} ≤ 1 MB  200 | 403 | 422
  *   DELETE /:id/image           instructor   remove the photo                                 204 | 403
  */
 import { Router } from 'express';
-import { Equipment, Lab, Reservation, WaitlistEntry } from '../models/index.js';
+import { Equipment, Lab, MaintenanceTicket, Reservation, WaitlistEntry } from '../models/index.js';
 import { CATEGORIES, CLEARANCES, EQUIPMENT_STATUSES, ACTIVE_STATUSES } from '../models/constants.js';
 import { authenticate, requireRole, instructorLabId } from '../middleware/auth.js';
 import { objectId, str } from '../utils/input.js';
 import { isRealDate, maskCms, nowInLabZone, toMinutes } from '../utils/time.js';
 import { ApiError } from '../utils/ApiError.js';
-import { inTransaction, promoteWaitlist } from '../services/scheduling.js';
-import { dayBookings, summariseUnits, upcomingPeak, usageBands, withAvailability } from '../services/availability.js';
+import { inTransaction, promoteAllWaiting } from '../services/scheduling.js';
+import { dayBookings, outOfServiceUnits, summariseUnits, upcomingPeak, usageBands, withAvailability } from '../services/availability.js';
 import { decodeImage, imageUrlFor } from '../utils/image.js';
 
 /** Turns lean records into API objects: photo URL plus the live unit counts. */
@@ -66,18 +65,9 @@ function editableFields(body) {
   return out;
 }
 
-/** Offers newly free units to every waiting student, day by day. */
-async function promoteAllWaiting(equipmentId, session) {
-  const today = nowInLabZone().date;
-  const dates = await WaitlistEntry.distinct('date', { equipment: equipmentId, status: 'WAITING', date: { $gte: today } }).session(session);
-  const promoted = [];
-  for (const date of dates.sort()) promoted.push(...await promoteWaitlist(equipmentId, date, session));
-  return promoted;
-}
-
 async function fleetKpis(match = {}) {
   const [stock, activeBookings, labs] = await Promise.all([
-    Equipment.find(match).select('totalQty status').lean().then((rows) => withAvailability(rows)),
+    Equipment.find(match).select('totalQty').lean().then((rows) => withAvailability(rows)),
     Reservation.countDocuments({ status: { $in: ACTIVE_STATUSES }, ...match }),
     match.lab ? 1 : Lab.countDocuments(),
   ]);
@@ -107,7 +97,7 @@ router.get('/', async (req, res) => {
   const category = filterParam(req.query.category, CATEGORIES, 'category');
   if (category) filter.category = category;
   const status = filterParam(req.query.status, EQUIPMENT_STATUSES, 'status');
-  // 'Reserved' depends on the current time, so status is filtered after the live counts are added.
+  // Status is calculated, so it is filtered after the live counts are added.
   const clearance = filterParam(req.query.clearance, CLEARANCES, 'clearance');
   if (clearance) filter.clearance = clearance;
   if (req.query.scope === 'mine') {
@@ -137,10 +127,12 @@ router.get('/:id/schedule', async (req, res) => {
   if (!isRealDate(date)) throw ApiError.validation({ date: 'Enter a valid date (YYYY-MM-DD).' });
   const item = await Equipment.findById(id).populate('lab', LAB_FIELDS).lean();
   if (!item) throw ApiError.notFound('Equipment');
-  const [bookings, waiting] = await Promise.all([
+  const [bookings, outOfService, waiting] = await Promise.all([
     dayBookings(id, date),
+    outOfServiceUnits(id),
     WaitlistEntry.countDocuments({ equipment: id, date, status: 'WAITING' }),
   ]);
+  const workingQty = Math.max(0, item.totalQty - outOfService);
   res.json({
     ok: true,
     data: {
@@ -148,8 +140,8 @@ router.get('/:id/schedule', async (req, res) => {
       openTime: item.lab.openTime,
       closeTime: item.lab.closeTime,
       waitlistCount: waiting,
-      totalQty: item.totalQty,
-      bands: usageBands(bookings, toMinutes(item.lab.openTime), toMinutes(item.lab.closeTime), item.totalQty),
+      workingQty,
+      bands: usageBands(bookings, toMinutes(item.lab.openTime), toMinutes(item.lab.closeTime), workingQty),
       slots: bookings.map((b) => ({
         startTime: b.startTime, endTime: b.endTime, status: b.status,
         cmsMasked: maskCms(b.cmsId), mine: String(b.user) === String(req.user._id),
@@ -163,7 +155,6 @@ router.post('/', requireRole('instructor'), async (req, res) => {
   const item = await Equipment.create({
     ...fields,
     lab: req.user.lab._id, // the lab comes from the authenticated user, never from the request body
-    status: 'Available',
   });
   res.status(201).location(`/api/equipment/${item._id}`).json({ ok: true, data: await presentById(item._id) });
 });
@@ -175,37 +166,17 @@ router.put('/:id', requireRole('instructor'), async (req, res) => {
     const doc = await Equipment.findById(item._id).session(session);
     const grows = Number.isFinite(fields.totalQty) && fields.totalQty > doc.totalQty;
     if (Number.isFinite(fields.totalQty) && fields.totalQty < doc.totalQty) {
-      const needed = await upcomingPeak(doc._id, session);
-      if (fields.totalQty < needed) {
-        throw ApiError.validation({ totalQty: `At least ${needed} unit(s) are booked at the same time.` }, 'Quantity cannot be lower than the units already booked.');
+      const booked = await upcomingPeak(doc._id, session);
+      const out = await outOfServiceUnits(doc._id, session);
+      if (fields.totalQty < booked + out) {
+        const reason = out ? `${booked} booked at the same time and ${out} on open maintenance tickets` : 'booked at the same time';
+        throw ApiError.validation({ totalQty: `At least ${booked + out} unit(s) are needed: ${reason}.` }, 'Quantity cannot be lower than the units in use.');
       }
     }
     doc.set(fields);
     doc.bookingSeq += 1; // same lock as a booking, so a booking cannot slip in while units are removed
     await doc.save({ session });
-    return grows && doc.status !== 'Maintenance' ? promoteAllWaiting(doc._id, session) : [];
-  });
-  res.json({ ok: true, data: await presentById(item._id), meta: { promotedFromWaitlist: promoted.length } });
-});
-
-router.patch('/:id/maintenance', requireRole('instructor'), async (req, res) => {
-  if (typeof req.body?.maintenance !== 'boolean') {
-    throw ApiError.validation({ maintenance: 'Send true to start maintenance or false to return the asset to service.' });
-  }
-  const item = await requireOwnedEquipment(req.user, req.params.id);
-  const promoted = await inTransaction(async (session) => {
-    const doc = await Equipment.findById(item._id).session(session);
-    if (req.body.maintenance) {
-      doc.status = 'Maintenance';
-      doc.bookingSeq += 1;
-      await doc.save({ session });
-      return [];
-    }
-    if (doc.status !== 'Maintenance') return [];
-    doc.status = 'Available';
-    doc.bookingSeq += 1;
-    await doc.save({ session });
-    return promoteAllWaiting(doc._id, session); // back in service: give waiting students their slots
+    return grows ? promoteAllWaiting(doc._id, session) : [];
   });
   res.json({ ok: true, data: await presentById(item._id), meta: { promotedFromWaitlist: promoted.length } });
 });
@@ -216,6 +187,11 @@ router.delete('/:id', requireRole('instructor'), async (req, res) => {
     throw ApiError.conflict('HAS_ACTIVE_BOOKINGS', 'This asset has active reservations. Cancel or complete them before retiring it.');
   }
   await inTransaction(async (session) => {
+    await MaintenanceTicket.updateMany(
+      { equipment: item._id, status: 'OPEN' },
+      { status: 'RESOLVED', outcome: 'WrittenOff', resolution: 'Asset retired from the inventory.', resolvedBy: req.user._id, resolvedAt: new Date() },
+      { session },
+    );
     await WaitlistEntry.updateMany({ equipment: item._id, status: 'WAITING' }, { status: 'EXPIRED', resolvedAt: new Date() }, { session });
     await Equipment.deleteOne({ _id: item._id }, { session });
   });

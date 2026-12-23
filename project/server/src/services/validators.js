@@ -6,7 +6,7 @@
 import { ApiError } from '../utils/ApiError.js';
 import { str, objectId } from '../utils/input.js';
 import { TIME_RE, isRealDate } from '../utils/time.js';
-import { DEPARTMENTS, PURPOSES, CMS_RE, NAME_RE, EMAIL_RE, RETURN_CONDITIONS } from '../models/constants.js';
+import { DEPARTMENTS, PURPOSES, CMS_RE, NAME_RE, EMAIL_RE, RETURN_CONDITIONS, TICKET_KINDS, TICKET_OUTCOMES } from '../models/constants.js';
 
 export const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/;
 export const PASSWORD_MESSAGE = 'Use 8–72 characters with an uppercase letter, a lowercase letter and a digit.';
@@ -90,5 +90,18 @@ export function validateReturnBody(body) {
     .mustBeTrue('checklist', 'Complete all inspection checklist items.');
   const notes = str(body?.notes, { max: 301 });
   if (notes.length > 300) c.add('notes', 'Notes must be at most 300 characters.');
+  if (body?.condition === 'Damaged' && notes.length < 5) c.add('notes', 'Describe the damage in at least 5 characters.');
   return { ...c.done(), notes };
+}
+
+export function validateTicketBody(body) {
+  const c = check(body).oneOf('kind', TICKET_KINDS).text('description', { min: 5, max: 300 });
+  const units = Number(body?.units);
+  if (!Number.isInteger(units) || units < 1 || units > 50) c.add('units', 'Enter a whole number from 1 to 50.');
+  const equipmentId = objectId(body?.equipmentId, 'Equipment');
+  return { equipmentId, fields: { ...c.done(), units } };
+}
+
+export function validateResolveBody(body) {
+  return check(body).oneOf('outcome', TICKET_OUTCOMES).text('resolution', { min: 5, max: 300 }).done();
 }
