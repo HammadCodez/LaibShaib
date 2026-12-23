@@ -29,6 +29,8 @@ Per course guidelines (*"GitHub must retain the three assignment stages through 
 * **[assignment-2/](./assignment-2/):** PHP 8.5 + PDO SQLite backend, JSON endpoints called with Fetch + async/await, server-side validation, session ownership and CSRF protection. Run with `php -S localhost:8000` inside `assignment-2/` — see [`assignment-2/README.md`](./assignment-2/README.md).
 * **[assignment-3/](./assignment-3/):** Full-stack MERN application: React 19 client, documented Express REST API, MongoDB (Mongoose) with validation and transactions, bcrypt + JWT (HttpOnly cookie) authentication with role, ownership and lab-scope checks. New features: an approval workflow, a waitlist with auto-promotion, and an analytics summary, plus optional equipment photos and light/dark themes. 37 automated API tests. Run with `docker compose up --build` inside `assignment-3/`; see [`assignment-3/README.md`](./assignment-3/README.md) and [`assignment-3/API.md`](./assignment-3/API.md).
 
+* **[project/](./project/):** Group project, extended from Assignment 3 by Muhammad Hammad Butt, Zainab Mobin and Haroon Abid. Adds multi-unit booking, per-unit maintenance, overdue and uncollected handling, notifications and usage reports. See [`project/README.md`](./project/README.md) and [`project/API.md`](./project/API.md).
+
 ---
 
 ## Accessing & Running Assignment 1

@@ -1,0 +1,30 @@
+# Render blueprint: one free web service that runs the API and serves the built website.
+# In Render choose New > Blueprint, pick this repository, and set the path to project/render.yaml.
+services:
+  - type: web
+    name: labshaib
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: project
+    buildCommand: cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --omit=dev
+    startCommand: node server/src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Karachi
+      - key: SEED_ON_START
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      # Typed in the Render dashboard, never stored here:
+      - key: MONGODB_URI        # MongoDB Atlas connection string
+        sync: false
+      - key: SEED_DEMO_PASSWORD # password for the demo accounts
+        sync: false
+      - key: VITE_DEMO_PASSWORD # same value, so the demo buttons on the login page fill it in
+        sync: false
